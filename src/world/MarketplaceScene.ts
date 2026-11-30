@@ -24,6 +24,15 @@ import { marketplaceWalkObstacles } from "./sceneObstacles";
 import { addProps, addTerrain } from "./sceneRendering";
 import { findTrainRest, TrainController } from "./train";
 import {
+	MarketplaceWalt,
+	marketWaltPosition,
+	shouldShowMarketWalt,
+	WALT_MARKET_SPAWN,
+	WALT_REACH,
+} from "./marketplaceWalt";
+import { useGameStore } from "../store";
+import { useNpcStore } from "./npcStore";
+import {
 	type SceneActivationData,
 	WalkingScene,
 	type WorldArea,
@@ -31,12 +40,15 @@ import {
 
 export class MarketplaceScene extends WalkingScene {
 	private train?: TrainController;
+	private walt?: MarketplaceWalt;
+	private autoWaltShownStage: string | null = null;
 
 	constructor(
 		onPromptChange: (prompt: string | null) => void,
 		onAreaChange: (area: WorldArea) => void,
 		onOpenMarket: (market: MarketId) => void,
 		onOpenTravel: () => void,
+		private readonly onTalkToWalt?: () => void,
 	) {
 		super({
 			area: "Marketplace",
@@ -54,7 +66,10 @@ export class MarketplaceScene extends WalkingScene {
 					action: onOpenTravel,
 				},
 				{
-					position: ex.vec(MARKETPLACE_BANK_ENTRANCE.x, MARKETPLACE_BANK_ENTRANCE.y),
+					position: ex.vec(
+						MARKETPLACE_BANK_ENTRANCE.x,
+						MARKETPLACE_BANK_ENTRANCE.y,
+					),
 					destination: "bank",
 					prompt: "Press E or Enter to enter the bank",
 					radius: 72,
@@ -104,6 +119,19 @@ export class MarketplaceScene extends WalkingScene {
 					radius: 95,
 					action: () => onOpenMarket("produce"),
 				},
+				{
+					position: ex.vec(WALT_MARKET_SPAWN.x, WALT_MARKET_SPAWN.y),
+					prompt: "Press E or Enter to talk to Walt",
+					canInteract: () => {
+						const hasTrain =
+							useGameStore.getState().activeFarm?.has_train ?? true;
+						const stage = useNpcStore.getState().status?.stage;
+						if (!shouldShowMarketWalt(hasTrain, stage)) return false;
+						const pos = marketWaltPosition(stage);
+						return this.player.pos.distance(ex.vec(pos.x, pos.y)) <= WALT_REACH;
+					},
+					action: () => this.onTalkToWalt?.(),
+				},
 			],
 			onAreaChange,
 			onPromptChange,
@@ -122,6 +150,7 @@ export class MarketplaceScene extends WalkingScene {
 		);
 		addProps(this, marketplaceProps, marketplaceImages);
 		this.train = new TrainController(findTrainRest(marketplaceProps), this);
+		this.walt = new MarketplaceWalt(this);
 		this.addPlayer();
 	}
 
@@ -130,6 +159,7 @@ export class MarketplaceScene extends WalkingScene {
 	): void {
 		super.onActivate(context);
 		this.train?.reset(context.data?.trainArriving ?? false);
+		this.autoWaltShownStage = null;
 	}
 
 	override onPreUpdate(engine: ex.Engine, _delta: number): void {
@@ -145,6 +175,20 @@ export class MarketplaceScene extends WalkingScene {
 			return;
 		}
 		this.player.graphics.visible = true;
+		const hasTrain = useGameStore.getState().activeFarm?.has_train ?? true;
+		const stage = useNpcStore.getState().status?.stage;
+		this.walt?.update(hasTrain, stage);
+
+		if (
+			!hasTrain &&
+			(stage === "complete" || stage === "poker_won") &&
+			this.autoWaltShownStage !== stage &&
+			!this.paused
+		) {
+			this.autoWaltShownStage = stage;
+			this.onTalkToWalt?.();
+		}
+
 		this.walkFrame(engine, step);
 	}
 

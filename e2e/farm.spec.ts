@@ -208,8 +208,9 @@ test("a fence reaches the southern world border under the HUD", async ({
 	await movePlayerNear(page, 800, 660, 24, { reach: 24, timeout: 30_000 });
 	await page.keyboard.press("6");
 	await clickWorld(page, 12 * TILE_SIZE, 10 * TILE_SIZE);
-	await expect(page.getByTestId("hotbar").getByTestId("slot-hotbar-5"))
-		.toHaveAttribute("data-count", "19");
+	await expect(
+		page.getByTestId("hotbar").getByTestId("slot-hotbar-5"),
+	).toHaveAttribute("data-count", "19");
 });
 
 test("fence placement previews on hold and commits only on a valid release", async ({

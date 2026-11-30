@@ -82,8 +82,18 @@ export default function Dashboard() {
 								</div>
 								<button
 									type="button"
+									disabled={mine?.has_train === false}
+									title={
+										mine?.has_train === false
+											? "Obtain the train to visit other farms"
+											: undefined
+									}
 									onClick={() => navigate(`/farms/${f.owner}`)}
-									className="rounded border border-plum/60 bg-plum/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-plum transition hover:bg-plum/20"
+									className={`rounded border border-plum/60 px-3 py-1 text-xs font-bold uppercase tracking-wider text-plum transition ${
+										mine?.has_train === false
+											? "cursor-not-allowed opacity-40 bg-plum/5"
+											: "bg-plum/10 hover:bg-plum/20"
+									}`}
 								>
 									Visit
 								</button>

@@ -17,7 +17,6 @@ defmodule GrangeWeb.FarmChannel do
     BarnStorage,
     FarmGateActions,
     FarmPresence,
-    FarmSettings,
     FarmStore,
     Inventory,
     NpcQuest,
@@ -26,7 +25,7 @@ defmodule GrangeWeb.FarmChannel do
     WorldPosition
   }
 
-  alias GrangeWeb.Presence
+  alias GrangeWeb.{FarmChannelStoryline, Presence}
 
   # A client sends at ~10 Hz; this only guards against abusive or buggy loops.
   @min_move_interval_ms 50
@@ -46,22 +45,19 @@ defmodule GrangeWeb.FarmChannel do
     # Every account that can act needs its own farm row first: inventory and
     # barn rows reference `farms.owner`, and a visitor may plant with seeds.
     FarmStore.ensure(username)
+    admin? = match?(%{is_admin: true}, socket.assigns[:user])
 
-    cond do
-      not FarmStore.has_farm?(owner) ->
-        {:error, %{error: "Farm not found"}}
+    with true <- FarmStore.has_farm?(owner) || {:error, "Farm not found"},
+         :ok <- FarmChannelStoryline.check_visitor(owner, username, admin?) do
+      GrangeWeb.Endpoint.subscribe("farm:" <> owner)
+      FarmPresence.join(owner, username)
+      track(username, owner, nil, nil)
+      send(self(), :after_join)
 
-      username != owner and not FarmSettings.public?(owner) ->
-        {:error, %{error: "farm is private"}}
-
-      true ->
-        GrangeWeb.Endpoint.subscribe("farm:" <> owner)
-        FarmPresence.join(owner, username)
-        track(username, owner, nil, nil)
-        send(self(), :after_join)
-
-        {:ok, %{farm: FarmStore.view(owner), npc: npc_status(owner, username)},
-         assign(socket, :owner, owner)}
+      {:ok, %{farm: FarmStore.view(owner), npc: npc_status(owner, username)},
+       assign(socket, :owner, owner)}
+    else
+      {:error, reason} -> {:error, %{error: reason}}
     end
   end
 
@@ -118,6 +114,29 @@ defmodule GrangeWeb.FarmChannel do
 
   def handle_in("npcSell", _payload, socket) do
     {:reply, {:error, %{error: "invalid trade"}}, socket}
+  end
+
+  @impl true
+  def handle_in("storylineAction", %{"action" => "advance", "stage" => stage}, socket) do
+    authorize_owner(socket, fn owner ->
+      case FarmChannelStoryline.advance(owner, stage) do
+        {:ok, npc} -> {:reply, {:ok, %{npc: npc}}, socket}
+        {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
+      end
+    end)
+  end
+
+  def handle_in("storylineAction", %{"action" => "unlock_train"}, socket) do
+    authorize_owner(socket, fn owner ->
+      case FarmChannelStoryline.unlock_train(owner) do
+        {:ok, result} -> {:reply, {:ok, result}, socket}
+        {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
+      end
+    end)
+  end
+
+  def handle_in("storylineAction", _payload, socket) do
+    {:reply, {:error, %{error: "invalid storyline action"}}, socket}
   end
 
   @impl true

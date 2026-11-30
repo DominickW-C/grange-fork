@@ -1,5 +1,5 @@
 import type * as ex from "excalibur";
-import type { ActiveFarm } from "../../shared/types";
+import type { ActiveFarm, NpcQuestStatus } from "../../shared/types";
 import type { FarmBarn } from "./FarmBarn";
 import type { FarmTravel } from "./FarmTravel";
 import type { FarmFishing } from "./farmFishing";
@@ -9,6 +9,11 @@ import type { FarmPropLayer } from "./farmPropLayer";
 import { nearbyGate, toggleGate } from "./gateInteraction";
 import type { InputManager } from "./InputManager";
 import { shouldShowNpc } from "./npcStore";
+import {
+	isNearFarmSign,
+	shouldShowFarmSign,
+	type StorylineSign,
+} from "./storylineSign";
 import type { TrainController } from "./train";
 
 export interface FarmInteractionArgs {
@@ -23,13 +28,27 @@ export interface FarmInteractionArgs {
 	farmProps: FarmPropLayer;
 	farm: ActiveFarm | null;
 	npc?: FarmNpc;
+	npcStatus?: NpcQuestStatus | null;
+	sign?: StorylineSign;
 	onTalkToNpc: () => void;
 	onOpenHouse: () => void;
+	signPrompt?: string | null;
+	onUseSign?: () => void;
 	report: (text: string) => void;
 }
 
-/** Resolves the frame's gate, farmhand, house, barn, and fishing input. */
+/** Resolves the frame's gate, farmhand, house, barn, sign, and fishing input. */
 export function updateFarmInteractions(args: FarmInteractionArgs): void {
+	const hasTrain = args.farm?.has_train ?? true;
+	args.train.setVisible(hasTrain);
+	const showSign = shouldShowFarmSign(hasTrain, args.npcStatus?.stage);
+	args.sign?.setVisible(showSign);
+	const nearSign =
+		showSign && isNearFarmSign(args.player.pos.x, args.player.pos.y);
+	const signPrompt = nearSign
+		? "Press E or Enter to read the travel sign"
+		: null;
+
 	const gate = nearbyGate(args.farm?.gates ?? [], args.player.pos);
 	const house = args.farmProps.position("farmhouse");
 	const npc = shouldShowNpc(args.isOwner) ? npcAnchor(house) : null;
@@ -43,6 +62,8 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 		args.onTalkToNpc,
 		args.travel.housePrompt(args.isOwner, args.player.pos, house),
 		args.onOpenHouse,
+		signPrompt,
+		args.onUseSign,
 	);
 	if (gate && args.input.consumePress("KeyE", "Enter")) {
 		toggleGate(args.owner, gate.gate, args.report);

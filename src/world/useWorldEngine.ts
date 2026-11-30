@@ -4,6 +4,7 @@ import {
 	type MutableRefObject,
 	type SetStateAction,
 	useEffect,
+	useRef,
 } from "react";
 import type { BankDesk } from "./BankScene";
 import { BankScene } from "./BankScene";
@@ -49,6 +50,9 @@ interface SceneCallbacks {
 	openNpcTrade: () => void;
 	openFarmTravelMenu: () => void;
 	openMarketplaceTravelMenu: () => void;
+	openSignTravel?: () => void;
+	openMarketWalt?: () => void;
+	openScriptedPoker?: () => void;
 	/** Publishes the live engine for canvas overlays such as lighting. */
 	onEngineChange?: (engine: ex.Engine | null) => void;
 }
@@ -57,6 +61,9 @@ interface SceneCallbacks {
 export function useWorldEngine(
 	options: WorldEngineOptions & SceneCallbacks,
 ): void {
+	const optionsRef = useRef(options);
+	optionsRef.current = options;
+
 	const {
 		canvasRef,
 		engineRef,
@@ -67,22 +74,6 @@ export function useWorldEngine(
 		bankRef,
 		target,
 		isOwner,
-		setTravelPrompt,
-		setArea,
-		setHud,
-		setEngineReady,
-		setMarket,
-		setMarketMessage,
-		selectAnimal,
-		setLivestockMessage,
-		setBankDesk,
-		setCasinoOverlay,
-		setFishingOpen,
-		openHouseMenu,
-		openNpcTrade,
-		openFarmTravelMenu,
-		openMarketplaceTravelMenu,
-		onEngineChange,
 	} = options;
 
 	useEffect(() => {
@@ -90,7 +81,7 @@ export function useWorldEngine(
 		if (!canvas || !target) return;
 
 		let cancelled = false;
-		setEngineReady(false);
+		optionsRef.current.setEngineReady(false);
 		const engine = new ex.Engine({
 			canvasElement: canvas,
 			viewport: { width: MAP_WIDTH, height: MAP_HEIGHT },
@@ -104,72 +95,79 @@ export function useWorldEngine(
 			backgroundColor: ex.Color.fromHex("#79a44d"),
 		});
 		engineRef.current = engine;
-		onEngineChange?.(engine);
+		optionsRef.current.onEngineChange?.(engine);
 
 		const scene = new FarmMapScene(
 			target,
 			isOwner,
-			setTravelPrompt,
-			setArea,
+			optionsRef.current.setTravelPrompt,
+			optionsRef.current.setArea,
 			() => {
 				scene.setOverlayPaused(true);
-				setFishingOpen(true);
+				optionsRef.current.setFishingOpen(true);
 			},
-			openHouseMenu,
-			openNpcTrade,
-			openFarmTravelMenu,
+			() => optionsRef.current.openHouseMenu(),
+			() => optionsRef.current.openNpcTrade(),
+			() => optionsRef.current.openFarmTravelMenu(),
+			() => optionsRef.current.openSignTravel?.(),
 		);
 		scene.onFarmUpdate = (snapshot) => {
 			if (cancelled) return;
-			setHud(snapshot);
-			setEngineReady(true);
+			optionsRef.current.setHud(snapshot);
+			optionsRef.current.setEngineReady(true);
 		};
 		sceneRef.current = scene;
 		engine.addScene("farm-map", scene);
 
 		const marketplace = new MarketplaceScene(
-			setTravelPrompt,
-			setArea,
+			optionsRef.current.setTravelPrompt,
+			optionsRef.current.setArea,
 			(id) => {
 				marketplace.setPaused(true);
-				setMarketMessage(null);
-				setMarket(id);
+				optionsRef.current.setMarketMessage(null);
+				optionsRef.current.setMarket(id);
 			},
-			openMarketplaceTravelMenu,
+			() => optionsRef.current.openMarketplaceTravelMenu(),
+			() => optionsRef.current.openMarketWalt?.(),
 		);
 		marketSceneRef.current = marketplace;
 		engine.addScene("marketplace", marketplace);
 
 		const livestockScene = new LivestockMarketScene(
-			setTravelPrompt,
-			setArea,
+			optionsRef.current.setTravelPrompt,
+			optionsRef.current.setArea,
 			(id) => {
 				livestockScene.setPaused(true);
-				selectAnimal(id);
-				setLivestockMessage(null);
+				optionsRef.current.selectAnimal(id);
+				optionsRef.current.setLivestockMessage(null);
 			},
 		);
 		livestockRef.current = livestockScene;
 		engine.addScene("livestock-market", livestockScene);
 
-		const bank = new BankScene(setTravelPrompt, setArea, (desk) => {
-			bank.setPaused(true);
-			setBankDesk(desk);
-		});
+		const bank = new BankScene(
+			optionsRef.current.setTravelPrompt,
+			optionsRef.current.setArea,
+			(desk) => {
+				bank.setPaused(true);
+				optionsRef.current.setBankDesk(desk);
+			},
+		);
 		bankRef.current = bank;
 		engine.addScene("bank", bank);
 
 		function openCasino(overlay: CasinoOverlay) {
 			casino.setPaused(true);
-			setCasinoOverlay(overlay);
+			optionsRef.current.setCasinoOverlay(overlay);
 		}
 		const casino = new CasinoScene(
-			setTravelPrompt,
-			setArea,
+			optionsRef.current.setTravelPrompt,
+			optionsRef.current.setArea,
 			() => openCasino("blackjack"),
 			() => openCasino("poker"),
 			() => openCasino("roulette"),
 			() => openCasino("slots"),
+			() => optionsRef.current.openScriptedPoker?.(),
 		);
 		casinoRef.current = casino;
 		engine.addScene("casino", casino);
@@ -210,7 +208,7 @@ export function useWorldEngine(
 			// never initializes that scene, and the readiness gate would
 			// stay false forever.
 			if (cancelled) return;
-			setEngineReady(true);
+			optionsRef.current.setEngineReady(true);
 			preloadWorldResources(bootScene);
 		});
 
@@ -222,7 +220,7 @@ export function useWorldEngine(
 			livestockRef.current = null;
 			bankRef.current = null;
 			engineRef.current = null;
-			onEngineChange?.(null);
+			optionsRef.current.onEngineChange?.(null);
 			engine.stop();
 			engine.dispose();
 		};
@@ -236,21 +234,5 @@ export function useWorldEngine(
 		bankRef,
 		target,
 		isOwner,
-		setTravelPrompt,
-		setArea,
-		setHud,
-		setEngineReady,
-		setMarket,
-		setMarketMessage,
-		selectAnimal,
-		setLivestockMessage,
-		setBankDesk,
-		setCasinoOverlay,
-		setFishingOpen,
-		openHouseMenu,
-		openNpcTrade,
-		openFarmTravelMenu,
-		openMarketplaceTravelMenu,
-		onEngineChange,
 	]);
 }

@@ -49,6 +49,8 @@ export class FarmTravel {
 		onTalkToNpc: (() => void) | null = null,
 		housePrompt: string | null = null,
 		onOpenHouse: (() => void) | null = null,
+		signPrompt: string | null = null,
+		onUseSign: (() => void) | null = null,
 	): void {
 		// A nearby gate owns the prompt and the E key while it is in range.
 		if (gatePrompt) {
@@ -65,6 +67,11 @@ export class FarmTravel {
 		if (housePrompt && onOpenHouse) {
 			this.setPrompt(housePrompt);
 			if (input.consumePress("KeyE", "Enter")) onOpenHouse();
+			return;
+		}
+		if (signPrompt && onUseSign) {
+			this.setPrompt(signPrompt);
+			if (input.consumePress("KeyE", "Enter")) onUseSign();
 			return;
 		}
 		const nearTrain = isNearFarmTrain(player.pos.x, player.pos.y);
