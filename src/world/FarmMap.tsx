@@ -8,7 +8,6 @@ import { InventoryPanel } from "../inventory/InventoryPanel";
 import { farmToolForItem } from "../inventory/items";
 import { PauseMenu } from "../pause/PauseMenu";
 import { usePauseStore } from "../pause/pauseStore";
-import { emitLeaveFarm, emitPauseFarmVisit, emitVisitFarm } from "../socket";
 import { useGameStore } from "../store";
 import "../inventory/inventory.css";
 import { useInventoryStore } from "../inventory/inventoryStore";
@@ -16,6 +15,7 @@ import { useInventoryKeys } from "../inventory/useInventoryKeys";
 import { useInventoryPersistence } from "../inventory/useInventoryPersistence";
 import type { BankScene } from "./BankScene";
 import { BankWindow } from "./BankWindow";
+import { BreweryPanel } from "./BreweryPanel";
 import { CasinoOverlays } from "./CasinoOverlays";
 import type { CasinoScene } from "./CasinoScene";
 import { ComboCounter } from "./ComboCounter";
@@ -33,9 +33,11 @@ import { LivestockPurchaseOverlay } from "./LivestockPurchaseOverlay";
 import type { MarketplaceScene } from "./MarketplaceScene";
 import { MarketWindow } from "./MarketWindow";
 import { MARKETS } from "./marketData";
+import { RealtorPanel } from "./RealtorPanel";
 import { NpcTradeWindow } from "./NpcTradeWindow";
 import { TravelMenu } from "./TravelMenu";
 import { useBarnReconcile } from "./useBarnReconcile";
+import { useBrewery } from "./useBrewery";
 import { useFarmMarket } from "./useFarmMarket";
 import {
 	useFarmItemNotices,
@@ -44,6 +46,8 @@ import {
 import { useHouseMenu } from "./useHouseMenu";
 import { useLivestockPurchase } from "./useLivestockPurchase";
 import { useNpcTrade } from "./useNpcTrade";
+import { useRealtor } from "./useRealtor";
+import { useFarmVisit } from "./useFarmVisit";
 import { useWelcomeNotice } from "./useWelcomeNotice";
 import { useWorldEngine } from "./useWorldEngine";
 import { useWorldTravel } from "./useWorldTravel";
@@ -83,6 +87,7 @@ export default function FarmMap() {
 	const isOwner = target === username;
 	const [area, setArea] = useState<WorldArea>("Farm");
 	useChatRoom(area);
+	useFarmVisit(target, area, navigate);
 	const {
 		market,
 		marketMessage,
@@ -91,26 +96,6 @@ export default function FarmMap() {
 		closeMarket,
 		itemControls,
 	} = useFarmMarket(target, isOwner);
-
-	useEffect(() => {
-		if (!target) return;
-
-		const onFarm = area === "Farm";
-		// The farm snapshot feeds the HUD and `data-world-ready` even when the
-		// world boots into a hub, so join it first and only then decide whether
-		// the player should publish farm presence.
-		emitVisitFarm(
-			target,
-			(res) => {
-				if (!res.ok) navigate("/dashboard", { replace: true });
-			},
-			onFarm,
-		);
-		if (!onFarm) emitPauseFarmVisit();
-	}, [target, area, navigate]);
-
-	// Unmounting the world must clear the active farm and presence.
-	useEffect(() => () => emitLeaveFarm(), []);
 
 	// Selecting a hotbar slot drives the farm hint (the hotbar is the single
 	// tool selector). The action itself reads the held item directly.
@@ -140,6 +125,10 @@ export default function FarmMap() {
 	const { hubPeers, farmPeers } = useFarmPeers();
 	const livestock = useLivestockPurchase(isOwner, username);
 	const { select: selectAnimal, setMessage: setLivestockMessage } = livestock;
+	const realtor = useRealtor(() => marketSceneRef.current?.setPaused(false));
+	const brewery = useBrewery(target, () =>
+		sceneRef.current?.setMenuPaused(false),
+	);
 	const {
 		casinoOverlay,
 		setCasinoOverlay,
@@ -207,8 +196,10 @@ export default function FarmMap() {
 		setFishingOpen,
 		openHouseMenu,
 		openNpcTrade: openNpc,
+		openBrewery: brewery.openBrewery,
 		openFarmTravelMenu,
 		openMarketplaceTravelMenu,
+		openRealtor: realtor.openRealtor,
 		onEngineChange: setGameEngine,
 	});
 
@@ -238,6 +229,8 @@ export default function FarmMap() {
 		fishingOpen,
 		houseOpen,
 		npcOpen,
+		realtor.realtorOpen,
+		brewery.breweryOpen,
 	);
 
 	return (
@@ -271,6 +264,8 @@ export default function FarmMap() {
 					onClose={handleCloseMarket}
 				/>
 			)}
+			<RealtorPanel realtor={realtor} onClose={realtor.closeRealtor} />
+			<BreweryPanel brewery={brewery} onClose={brewery.closeBrewery} />
 			{livestock.pen && (
 				<LivestockPurchaseOverlay
 					pen={livestock.pen}
@@ -294,7 +289,7 @@ export default function FarmMap() {
 				</div>
 			)}
 			{area === "Farm" && <FarmStatusHud hud={hud} />}
-			{!market && (!isOwner || inventoryHydrated) && (
+			{!market && !realtor.realtorOpen && (!isOwner || inventoryHydrated) && (
 				<Hud
 					tiles={farm?.tiles.length ?? 0}
 					hovered={hud.hovered}

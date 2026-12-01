@@ -1,5 +1,6 @@
 import * as ex from "excalibur";
 import type { FarmToolId } from "../../shared/farm";
+import type { ActiveFarm } from "../../shared/types";
 import { isChatComposing } from "../chat/chatStore";
 import { isInventoryBlockingInput } from "../inventory/inventoryStore";
 import { farmToolForItem } from "../inventory/items";
@@ -79,6 +80,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	private readonly fishing: FarmFishing;
 	private readonly onOpenHouse: () => void;
 	private readonly onTalkToNpc: () => void;
+	private readonly onOpenBrewery: () => void;
 	private npc?: FarmNpc;
 	private train!: TrainController;
 	private presence?: FarmScenePresence;
@@ -94,11 +96,13 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		onFish: () => void,
 		onOpenHouse: () => void,
 		onTalkToNpc: () => void,
+		onOpenBrewery: () => void,
 		onOpenTravel: () => void,
 	) {
 		super();
 		this.onOpenHouse = onOpenHouse;
 		this.onTalkToNpc = onTalkToNpc;
+		this.onOpenBrewery = onOpenBrewery;
 		this.fishing = new FarmFishing(isOwner, onFish, (prompt) =>
 			onPromptChange(prompt),
 		);
@@ -131,14 +135,9 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		});
 
 		// Populate saved farm props and their collision/tool footprints.
-		this.farmProps.set(
-			useGameStore.getState().activeFarm?.prop_overrides ?? [],
-		);
 		const farm = useGameStore.getState().activeFarm;
 		setFarmLandLevel(farm?.land_level ?? 0);
-		this.fences.set(farm?.fences ?? [], farm?.gates ?? []);
-		this.sprinklers.set(farm?.sprinklers ?? []);
-		this.animals.set(farm, this.blocks);
+		this.syncFarmLayers(farm);
 
 		// The train is animated separately from the static prop layer.
 		this.train = new TrainController(findTrainRest(props), this);
@@ -222,11 +221,8 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			paintFarmTerrain(this.terrain, this.sheet, this.paintedLandLevel);
 			this.tileSync.repaint(farm);
 		}
-		this.farmProps.set(farm?.prop_overrides ?? []);
-		this.fences.set(farm?.fences ?? [], farm?.gates ?? []);
-		this.sprinklers.set(farm?.sprinklers ?? []);
+		this.syncFarmLayers(farm);
 		this.sprinklers.update(step);
-		this.animals.set(farm, this.blocks);
 		this.animals.update(step);
 		this.presence?.update(step);
 
@@ -273,6 +269,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			npc: this.npc,
 			onTalkToNpc: this.onTalkToNpc,
 			onOpenHouse: this.onOpenHouse,
+			onOpenBrewery: this.onOpenBrewery,
 			report: (message) => this.hud.report(message),
 		});
 
@@ -290,23 +287,21 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	/** Freezes the scene while the fishing overlay is open. */
 	setOverlayPaused(paused: boolean): void {
 		this.fishing.setPaused(paused);
-		// Drop keys pressed while the overlay had the keyboard so a held F
-		// cannot reopen the overlay the moment control returns.
-		this.inputManager?.clearPressed();
-		if (paused) {
-			this.player.vel = ex.vec(0, 0);
-			updateFarmerGraphics(this.player, { x: 0, y: 0 });
-		}
+		this.freeze(paused);
 	}
 
-	/** Freezes movement while a farmhouse or train-menu overlay is open. */
+	/** Freezes movement while a farmhouse, brewery, or train-menu overlay is open. */
 	setMenuPaused(paused: boolean): void {
 		this.paused = paused;
+		this.freeze(paused);
+	}
+
+	/** Stops the farmer and drops held keys while an overlay owns input. */
+	private freeze(paused: boolean): void {
 		this.inputManager?.clearPressed();
-		if (paused) {
-			this.player.vel = ex.vec(0, 0);
-			updateFarmerGraphics(this.player, { x: 0, y: 0 });
-		}
+		if (!paused) return;
+		this.player.vel = ex.vec(0, 0);
+		updateFarmerGraphics(this.player, { x: 0, y: 0 });
 	}
 
 	/** Plays the train's departure, resolving once it has left the screen. */
@@ -327,6 +322,14 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.riding.deactivate(this.player);
 		this.presence?.clear();
 		useComboStore.getState().clearCombo();
+	}
+
+	/** Mirrors the authoritative farm snapshot into the per-object layers. */
+	private syncFarmLayers(farm: ActiveFarm | null): void {
+		this.farmProps.set(farm?.prop_overrides ?? []);
+		this.fences.set(farm?.fences ?? [], farm?.gates ?? []);
+		this.sprinklers.set(farm?.sprinklers ?? []);
+		this.animals.set(farm, this.blocks);
 	}
 
 	private performAction(column: number, row: number): void {
