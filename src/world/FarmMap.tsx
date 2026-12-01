@@ -34,7 +34,6 @@ import type { MarketplaceScene } from "./MarketplaceScene";
 import { MarketWindow } from "./MarketWindow";
 import { MARKETS } from "./marketData";
 import { NpcTradeWindow } from "./NpcTradeWindow";
-import { SleepVoteToast } from "./SleepVoteToast";
 import { TravelMenu } from "./TravelMenu";
 import { useBarnReconcile } from "./useBarnReconcile";
 import { useFarmMarket } from "./useFarmMarket";
@@ -49,6 +48,7 @@ import { useWelcomeNotice } from "./useWelcomeNotice";
 import { useWorldEngine } from "./useWorldEngine";
 import { useWorldTravel } from "./useWorldTravel";
 import type { WorldArea } from "./WalkingScene";
+import { WorldOverlays } from "./WorldOverlays";
 
 export default function FarmMap() {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -303,7 +303,7 @@ export default function FarmMap() {
 			)}
 			<ComboCounter />
 			<InventoryPanel />
-			<SleepVoteToast />
+			<WorldOverlays />
 			{paused && <PauseMenu />}
 			{houseOpen && isOwner && farm && (
 				<HouseMenu owner={target ?? ""} farm={farm} onClose={closeHouseMenu} />
