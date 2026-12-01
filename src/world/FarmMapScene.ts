@@ -1,5 +1,6 @@
 import * as ex from "excalibur";
 import type { FarmToolId } from "../../shared/farm";
+import { isChatComposing } from "../chat/chatStore";
 import { isInventoryBlockingInput } from "../inventory/inventoryStore";
 import { farmToolForItem } from "../inventory/items";
 import { isNightNow, useGameStore } from "../store";
@@ -202,9 +203,10 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 	override onPreUpdate(engine: ex.Engine, _delta: number): void {
 		const step = this.frameClock.step();
+		const blocked = isInventoryBlockingInput() || isChatComposing();
 		clearStalePlacements(
 			selectedFarmItem(),
-			isInventoryBlockingInput(),
+			blocked,
 			this.placement,
 			this.fencePlacement,
 			this.sprinklerPlacement,
@@ -228,13 +230,14 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.animals.update(step);
 		this.presence?.update(step);
 
-		// Freeze and hide the player while the inventory modal captures input,
-		// while a farmhouse/train/barn menu is open, while the fishing overlay
-		// is open, or while the train carries them. Swallow interact presses so
-		// closing an overlay doesn't immediately reopen the barn.
+		// Freeze and hide the player while the inventory modal or the chat
+		// composer captures input, while a farmhouse/train/barn menu is open,
+		// while the fishing overlay is open, or while the train carries them.
+		// Swallow interact presses so closing an overlay doesn't immediately
+		// reopen the barn.
 		if (
 			this.paused ||
-			isInventoryBlockingInput() ||
+			blocked ||
 			this.fishing.isPaused ||
 			!this.train.isParked()
 		) {

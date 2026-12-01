@@ -44,7 +44,7 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 		args.travel.housePrompt(args.isOwner, args.player.pos, house),
 		args.onOpenHouse,
 	);
-	if (gate && args.input.consumePress("KeyE", "Enter")) {
+	if (gate && args.input.consumePress("KeyE")) {
 		toggleGate(args.owner, gate.gate, args.report);
 	}
 	args.barn.update(args.player, args.input, args.farmProps);
