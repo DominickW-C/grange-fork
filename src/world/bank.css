@@ -26,6 +26,10 @@
 .bank-window h2 {
 	margin: 4px 0 10px;
 }
+.bank-interest {
+	margin: 2px 0 10px;
+	font-size: 0.9em;
+}
 .bank-window label {
 	display: block;
 }

@@ -22,10 +22,13 @@ defmodule GrangeWeb.FarmChannel do
     BarnStorage,
     Chat,
     FarmGateActions,
+    FarmPresence,
     FarmSettings,
     FarmStore,
     Inventory,
     NpcQuest,
+    PlayerItems,
+    SleepVotes,
     WorldPosition
   }
 
@@ -58,6 +61,8 @@ defmodule GrangeWeb.FarmChannel do
         {:error, %{error: "farm is private"}}
 
       true ->
+        GrangeWeb.Endpoint.subscribe("farm:" <> owner)
+        FarmPresence.join(owner, username)
         track(username, owner, nil, nil)
         send(self(), :after_join)
 
@@ -88,15 +93,21 @@ defmodule GrangeWeb.FarmChannel do
 
   @impl true
   def handle_in("gateAction", %{"action" => action}, socket) do
-    case socket.assigns[:user] do
-      nil -> {:reply, {:error, %{error: "not logged in"}}, socket}
-      _user -> gate_act(socket, socket.assigns[:owner], action)
-    end
+    with_user(socket, fn owner, _username -> gate_act(socket, owner, action) end)
   end
 
   @impl true
   def handle_in("sellProduce", %{"item" => item, "count" => count}, socket) do
     authorize_owner(socket, fn owner -> sell(socket, owner, item, count) end)
+  end
+
+  @impl true
+  def handle_in("useCatalyst", %{"item" => item}, socket) when is_binary(item) do
+    authorize_owner(socket, fn owner -> use_catalyst(socket, owner, item) end)
+  end
+
+  def handle_in("useCatalyst", _payload, socket) do
+    {:reply, {:error, %{error: "invalid catalyst"}}, socket}
   end
 
   # The farmhand's quest is owner-only: he stands on the owner's farm and
@@ -168,40 +179,66 @@ defmodule GrangeWeb.FarmChannel do
   @impl true
   def handle_in("chat", %{"text" => text}, socket), do: handle_chat(text, socket)
 
-  def handle_in("chat", _payload, socket) do
-    {:reply, {:error, %{error: "invalid message"}}, socket}
-  end
+  def handle_in("chat", _payload, socket),
+    do: {:reply, {:error, %{error: "invalid message"}}, socket}
 
   # Farm presence is paused while the player travels into a hub; the channel
   # stays joined so owner-only actions such as selling produce still work.
   @impl true
   def handle_in("pausePresence", _payload, socket) do
-    with %{username: username} <- socket.assigns[:user],
-         owner when is_binary(owner) <- socket.assigns[:owner] do
+    with_user(socket, fn owner, username ->
       Presence.untrack(self(), "farm:" <> owner, username)
       {:reply, :ok, assign(socket, :chat_active, false)}
-    else
-      _ -> {:reply, {:error, %{error: "not logged in"}}, socket}
-    end
+    end)
   end
 
   @impl true
   def handle_in("resumePresence", _payload, socket) do
-    with %{username: username} <- socket.assigns[:user],
-         owner when is_binary(owner) <- socket.assigns[:owner] do
+    with_user(socket, fn owner, username ->
       track(username, owner, nil, nil)
       {:reply, :ok, assign(socket, :chat_active, true)}
-    else
-      _ -> {:reply, {:error, %{error: "not logged in"}}, socket}
-    end
+    end)
   end
 
   # Farm chat is room-scoped, not subscription-scoped: a player whose presence
   # is paused (standing in town) keeps the channel for owner-only actions but
   # must not hear the farm behind them.
   @impl true
+  def handle_in("sleep", _payload, socket) do
+    with_user(socket, fn owner, username ->
+      case SleepVotes.request(owner, username) do
+        {:ok, result} -> {:reply, {:ok, %{result: result}}, socket}
+        {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
+      end
+    end)
+  end
+
+  @impl true
+  def handle_in("sleepVote", %{"decision" => decision}, socket)
+      when decision in ["accept", "decline"] do
+    with_user(socket, fn owner, username ->
+      action = if decision == "accept", do: :accept, else: :decline
+
+      case SleepVotes.vote(owner, username, action) do
+        {:ok, _result} -> {:reply, :ok, socket}
+        {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
+      end
+    end)
+  end
+
+  def handle_in("sleepVote", _payload, socket) do
+    {:reply, {:error, %{error: "invalid vote"}}, socket}
+  end
+
+  @impl true
   def handle_out("chat", payload, socket) do
     if socket.assigns[:chat_active], do: push(socket, "chat", payload)
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_out(event, payload, socket) do
+    push(socket, event, payload)
     {:noreply, socket}
   end
 
@@ -248,6 +285,15 @@ defmodule GrangeWeb.FarmChannel do
     end
   end
 
+  defp with_user(socket, handler) do
+    with %{username: username} <- socket.assigns[:user],
+         owner when is_binary(owner) <- socket.assigns[:owner] do
+      handler.(owner, username)
+    else
+      _ -> {:reply, {:error, %{error: "not logged in"}}, socket}
+    end
+  end
+
   # Props are normally the owner's (or an enabled visitor's), but admins may
   # rearrange buildings on any farm.
   defp authorize_prop(socket, handler) do
@@ -265,9 +311,8 @@ defmodule GrangeWeb.FarmChannel do
 
   defp act(socket, owner, actor, action) do
     case FarmStore.action(owner, action, actor) do
-      {:ok, farm} ->
-        reply = %{seeds: Inventory.seeds(actor), drops: Map.get(farm, :drops, [])}
-        {:reply, {:ok, reply}, socket}
+      {:ok, _farm} ->
+        {:reply, {:ok, %{seeds: Inventory.seeds(actor)}}, socket}
 
       {:error, reason} ->
         reply = %{error: reason, seeds: Inventory.seeds(actor)}
@@ -275,24 +320,25 @@ defmodule GrangeWeb.FarmChannel do
     end
   end
 
-  defp gate_act(socket, owner, action) do
-    case FarmGateActions.toggle(owner, action) do
-      {:ok, _farm} -> {:reply, :ok, socket}
-      {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
-    end
-  end
+  defp reply_ok(socket, {:ok, _}), do: {:reply, :ok, socket}
+  defp reply_ok(socket, {:error, reason}), do: {:reply, {:error, %{error: reason}}, socket}
 
-  defp prop_act(socket, owner, action) do
-    case FarmStore.prop_action(owner, action) do
-      {:ok, _farm} -> {:reply, :ok, socket}
-      {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
-    end
-  end
+  defp gate_act(socket, owner, action),
+    do: reply_ok(socket, FarmGateActions.toggle(owner, action))
 
-  defp sell(socket, owner, item, count) do
-    case FarmStore.sell(owner, item, count) do
-      {:ok, _farm} -> {:reply, :ok, socket}
-      {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
+  defp prop_act(socket, owner, action),
+    do: reply_ok(socket, FarmStore.prop_action(owner, action))
+
+  defp sell(socket, owner, item, count),
+    do: reply_ok(socket, FarmStore.sell(owner, item, count))
+
+  defp use_catalyst(socket, owner, item) do
+    case FarmStore.use_catalyst(owner, item) do
+      {:ok, pending} ->
+        {:reply, {:ok, %{pending: pending, items: PlayerItems.map(owner)}}, socket}
+
+      {:error, reason} ->
+        {:reply, {:error, %{error: reason, items: PlayerItems.map(owner)}}, socket}
     end
   end
 

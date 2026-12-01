@@ -1,5 +1,8 @@
 import type * as ex from "excalibur";
+import { catalystForItem } from "../../shared/crops";
 import { isChatComposing } from "../chat/chatStore";
+import { activateCatalyst } from "../inventory/catalystUse";
+import type { FarmGreenhouse } from "./FarmGreenhouse";
 import { farmToolForItem } from "../inventory/items";
 import { isInventoryBlockingInput } from "../inventory/inventoryStore";
 import { useGameStore } from "../store";
@@ -9,7 +12,6 @@ import { fenceCornerAt } from "./FencePlacementPreview";
 import { actOnFence, selectedFarmItem } from "./fenceActions";
 import { ownsFenceCorner } from "./fenceData";
 import type { FarmBarn } from "./FarmBarn";
-import type { FarmGreenhouse } from "./FarmGreenhouse";
 import { handleFarmPropClick, placeFarmProp } from "./farmPropActions";
 import type { FarmPlacementPreview } from "./FarmPlacementPreview";
 import type { AnimalPlacementPreview } from "./AnimalPlacementPreview";
@@ -66,6 +68,10 @@ export class FarmToolInput {
 		pointers.primary.on("down", (evt) => {
 			if (this.disabled()) return;
 			const item = selectedFarmItem();
+			if (item && catalystForItem(item)) {
+				activateCatalyst(item);
+				return;
+			}
 			if (this.host.barn.handleClick(evt.worldPos, item, this.host.farmProps)) return;
 			if (this.host.greenhouse?.handleClick(evt.worldPos, item, this.host.farmProps)) return;
 			const farm = useGameStore.getState().activeFarm;
@@ -146,9 +152,7 @@ export class FarmToolInput {
 	}
 
 	private disabled(): boolean {
-		return (
-			this.host.isDeactivated() || isInventoryBlockingInput() || isChatComposing()
-		);
+		return this.host.isDeactivated() || isInventoryBlockingInput() || isChatComposing();
 	}
 
 	applyAt(worldPos: ex.Vector): void {
@@ -166,6 +170,14 @@ export class FarmToolInput {
 		const item = selectedFarmItem();
 		this.host.updateHover(worldPos);
 
+		const farm = useGameStore.getState().activeFarm;
+		// Report an empty gate stack before reach: a depleted hold should say so
+		// instead of blaming the distance. Permissions still win on read-only
+		// farms.
+		if (item === "gate" && farm && farm.gate_count <= 0 && this.host.canEdit()) {
+			this.host.report("No gates left in inventory.");
+			return;
+		}
 		if (!withinInteractionRange(this.host.player.pos, worldPos)) {
 			this.host.report("Too far away to reach that.");
 			return;

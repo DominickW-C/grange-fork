@@ -11,11 +11,12 @@ function actions(held: Record<string, number>) {
 }
 
 describe("reconcileServerItems", () => {
-	it("tops up rods and fish the server knows about", () => {
+	it("tops up rods, fish, and catalysts the server knows about", () => {
 		const a = actions({});
-		reconcileServerItems({ fiberglass: 1, minnow: 3 }, a);
+		reconcileServerItems({ fiberglass: 1, minnow: 3, "sun-shard": 2 }, a);
 		expect(a.added).toContainEqual(["fiberglass", 1]);
 		expect(a.added).toContainEqual(["minnow", 3]);
+		expect(a.added).toContainEqual(["sun-shard", 2]);
 	});
 
 	it("adds only the missing difference", () => {
@@ -30,7 +31,7 @@ describe("reconcileServerItems", () => {
 		expect(a.added).toEqual([]);
 	});
 
-	it("ignores items outside the rod and fish catalog", () => {
+	it("ignores items outside the rod, fish, and catalyst catalogs", () => {
 		const a = actions({});
 		reconcileServerItems({ tomato: 5, hoe: 1 }, a);
 		expect(a.added).toEqual([]);

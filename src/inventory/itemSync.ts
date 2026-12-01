@@ -1,3 +1,4 @@
+import { CATALYST_IDS } from "../../shared/crops";
 import { FISH_ORDER, ROD_ORDER } from "../world/fishingData";
 import type { ItemId } from "./items";
 
@@ -19,7 +20,7 @@ export function reconcileServerItems(
 	items: Record<string, number>,
 	actions: ItemReconcileActions,
 ): void {
-	for (const id of [...ROD_ORDER, ...FISH_ORDER]) {
+	for (const id of [...ROD_ORDER, ...FISH_ORDER, ...CATALYST_IDS]) {
 		const desired = items[id] ?? 0;
 		const actual = actions.countItem(id);
 		if (desired > actual) actions.addItem(id, desired - actual);

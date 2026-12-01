@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useInventoryStore } from "../inventory/inventoryStore";
 import type { ActiveFarm } from "../../shared/types";
+import { catalystForItem } from "../../shared/crops";
 import { useNotificationStore } from "../notifications/notificationStore";
 import { livestockPens } from "./livestockData";
 import { isAnimalId } from "./animalPlacement";
@@ -69,6 +70,11 @@ export function useFarmItemNotices(heldItem: string | null): void {
 		if (heldItem === "sprinkler")
 			pushNotice(
 				"Hold left mouse to preview a sprinkler; release on green to place.",
+				"system",
+			);
+		if (heldItem && catalystForItem(heldItem))
+			pushNotice(
+				"Catalyst: right-click the stack or click the world to use it. It works at dawn.",
 				"system",
 			);
 		if (heldItem && MOVABLE_PROP_ASSETS.some((asset) => asset === heldItem))

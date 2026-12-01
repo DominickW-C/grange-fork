@@ -21,18 +21,20 @@ import { type CasinoOverlay, CasinoOverlays } from "./CasinoOverlays";
 import type { CasinoScene } from "./CasinoScene";
 import { ComboCounter } from "./ComboCounter";
 import type { FarmMapScene } from "./FarmMapScene";
+import { FarmStatusHud } from "./FarmStatusHud";
 import { FishingOverlay } from "./FishingOverlay";
 import type { FarmHudSnapshot } from "./farmHud";
-import { subscribeFarmPeers } from "./farmPresence";
 import "./farmMap.css";
 import { HouseMenu } from "./HouseMenu";
-import { leaveHub, subscribeHubPeers } from "./hubClient";
+import { useFarmPeers } from "./useFarmPeers";
+import { LightingOverlay } from "./LightingOverlay";
 import type { LivestockMarketScene } from "./LivestockMarketScene";
 import { LivestockPurchaseOverlay } from "./LivestockPurchaseOverlay";
 import type { MarketplaceScene } from "./MarketplaceScene";
 import { MarketWindow } from "./MarketWindow";
 import { MARKETS } from "./marketData";
 import { NpcTradeWindow } from "./NpcTradeWindow";
+import { SleepVoteToast } from "./SleepVoteToast";
 import { TravelMenu } from "./TravelMenu";
 import { useBarnReconcile } from "./useBarnReconcile";
 import { useFarmMarket } from "./useFarmMarket";
@@ -48,9 +50,12 @@ import { useWorldEngine } from "./useWorldEngine";
 import { useWorldTravel } from "./useWorldTravel";
 import type { WorldArea } from "./WalkingScene";
 
+const INITIAL_HUD: FarmHudSnapshot = { tomatoes: 0, message: "Hoe: click or drag on grass to till.", hovered: null, player: { x: 0, y: 0 } };
+
 export default function FarmMap() {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const engineRef = useRef<ex.Engine | null>(null);
+	const [gameEngine, setGameEngine] = useState<ex.Engine | null>(null);
 	useInventoryKeys();
 	const sceneRef = useRef<FarmMapScene | null>(null);
 	const marketSceneRef = useRef<MarketplaceScene | null>(null);
@@ -60,22 +65,17 @@ export default function FarmMap() {
 	const username = useGameStore((s) => s.username);
 	const farm = useGameStore((s) => s.activeFarm);
 	const selectedHotbar = useInventoryStore((s) => s.selectedHotbar);
-	const hotbar = useInventoryStore((s) => s.hotbar);
-	const heldItem = hotbar[selectedHotbar]?.itemId ?? null;
+	const heldItem = useInventoryStore(
+		(s) => s.hotbar[s.selectedHotbar]?.itemId ?? null,
+	);
 	const heldTool = farmToolForItem(heldItem);
 	const setInventoryOpen = useInventoryStore((s) => s.setInventoryOpen);
 	const inventoryHydrated = useInventoryStore((s) => s.inventoryHydrated);
 	const pushNotice = useNotificationStore((s) => s.push);
-	const paused = usePauseStore((s) => s.paused);
-	const setPaused = usePauseStore((s) => s.setPaused);
+	const { paused, setPaused } = usePauseStore();
 	const { owner } = useParams<{ owner?: string }>();
 	const navigate = useNavigate();
-	const [hud, setHud] = useState<FarmHudSnapshot>({
-		tomatoes: 0,
-		message: "Hoe: click or drag on grass to till.",
-		hovered: null,
-		player: { x: 0, y: 0 },
-	});
+	const [hud, setHud] = useState<FarmHudSnapshot>(INITIAL_HUD);
 
 	const target = owner ?? username;
 	const isOwner = target === username;
@@ -110,18 +110,11 @@ export default function FarmMap() {
 	// Unmounting the world must clear the active farm and presence.
 	useEffect(() => () => emitLeaveFarm(), []);
 
-	// Selecting a hotbar slot drives the farm hint (the hotbar is the single
-	// tool selector). The action itself reads the held item directly.
-	useEffect(() => {
-		sceneRef.current?.setHeldTool(heldTool);
-	}, [heldTool]);
-
-	// Tell the scene an active slot changed so the combo tracker can grant its
-	// one-time chaining grace on the next different action.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: fires on slot change by design
 	useEffect(() => {
+		sceneRef.current?.setHeldTool(heldTool);
 		sceneRef.current?.noteHotbarSwap();
-	}, [selectedHotbar]);
+	}, [heldTool, selectedHotbar]);
 
 	useFarmItemNotices(heldItem);
 
@@ -135,8 +128,7 @@ export default function FarmMap() {
 	useInventoryPersistence(inventoryHydrated, username);
 
 	const [travelPrompt, setTravelPrompt] = useState<string | null>(null);
-	const [hubPeers, setHubPeers] = useState<string[]>([]);
-	const [farmPeers, setFarmPeers] = useState<string[]>([]);
+	const { hubPeers, farmPeers } = useFarmPeers();
 	const [casinoOverlay, setCasinoOverlay] = useState<CasinoOverlay | null>(
 		null,
 	);
@@ -167,13 +159,6 @@ export default function FarmMap() {
 		engineRef,
 	});
 
-	// Names only change on join/leave, so this does not re-render per frame.
-	useEffect(() => subscribeHubPeers(setHubPeers), []);
-	useEffect(() => subscribeFarmPeers(setFarmPeers), []);
-
-	// The scenes leave the hub when they deactivate; this covers unmounts.
-	useEffect(() => () => leaveHub(), []);
-
 	useWorldEngine({
 		canvasRef,
 		engineRef,
@@ -199,6 +184,7 @@ export default function FarmMap() {
 		openNpcTrade: openNpc,
 		openFarmTravelMenu,
 		openMarketplaceTravelMenu,
+		onEngineChange: setGameEngine,
 	});
 
 	// Route farm hints and errors into the bottom-left feed.
@@ -218,32 +204,28 @@ export default function FarmMap() {
 		};
 	}, [setPaused, setInventoryOpen, closeHouseMenu]);
 
-	function handleCloseMarket() {
+	const handleCloseMarket = () => {
 		closeMarket();
 		marketSceneRef.current?.setPaused(false);
-	}
-
-	function closeCasinoOverlay() {
+	};
+	const closeCasinoOverlay = () => {
 		casinoRef.current?.setPaused(false);
 		setCasinoOverlay(null);
-	}
-
+	};
 	function closeLivestockPurchase() {
 		if (livestock.busy) return;
 		livestockRef.current?.setPaused(false);
 		livestock.select(null);
 		livestock.setMessage(null);
 	}
-
-	function closeBank() {
+	const closeBank = () => {
 		bankRef.current?.setPaused(false);
 		setBankDesk(null);
-	}
-
-	function closeFishing() {
+	};
+	const closeFishing = () => {
 		sceneRef.current?.setOverlayPaused(false);
 		setFishingOpen(false);
-	}
+	};
 
 	// The farm channel join is what sets `farm`; until it lands, an action would
 	// be dropped by emitFarmAction, so the world isn't interactive yet.
@@ -252,7 +234,13 @@ export default function FarmMap() {
 
 	// DOM windows that own the screen also own Enter, so chat stays closed.
 	const chatEnabled = chatAvailable(
-		market, casinoOverlay, bankDesk, livestock.pen, fishingOpen, houseOpen, npcOpen,
+		market,
+		casinoOverlay,
+		bankDesk,
+		livestock.pen,
+		fishingOpen,
+		houseOpen,
+		npcOpen,
 	);
 
 	return (
@@ -272,6 +260,11 @@ export default function FarmMap() {
 				ref={canvasRef}
 				className="farm-map-canvas"
 				aria-label={`${area} map. Use WASD or arrow keys to walk.`}
+			/>
+			<LightingOverlay
+				engine={gameEngine}
+				area={area}
+				gameCanvasRef={canvasRef}
 			/>
 			{market && (
 				<MarketWindow
@@ -296,20 +289,14 @@ export default function FarmMap() {
 				<BankWindow desk={bankDesk} isOwner={isOwner} onClose={closeBank} />
 			)}
 			{travelPrompt && (
-				<div className="farm-map-travel-prompt" data-testid="travel-prompt">
+				<div
+					className={`farm-map-travel-prompt${travelPrompt.includes("closed") ? " farm-map-travel-prompt-closed" : ""}`}
+					data-testid="travel-prompt"
+				>
 					{travelPrompt}
 				</div>
 			)}
-			{area === "Farm" && (
-				<div className="farm-hud" data-testid="farm-hud">
-					<div className="farm-status">
-						<span data-testid="farm-tomatoes">🍅 {hud.tomatoes}</span>
-					</div>
-					<p className="farm-hint" data-testid="farm-hint">
-						{hud.message}
-					</p>
-				</div>
-			)}
+			{area === "Farm" && <FarmStatusHud hud={hud} />}
 			{!market && (!isOwner || inventoryHydrated) && (
 				<Hud
 					tiles={farm?.tiles.length ?? 0}
@@ -319,6 +306,7 @@ export default function FarmMap() {
 			)}
 			<ComboCounter />
 			<InventoryPanel />
+			<SleepVoteToast />
 			{paused && <PauseMenu />}
 			{houseOpen && isOwner && farm && (
 				<HouseMenu owner={target ?? ""} farm={farm} onClose={closeHouseMenu} />
