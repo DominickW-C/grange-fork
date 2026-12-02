@@ -25,6 +25,25 @@ defmodule Grange.FarmAction do
 
   def kind(value), do: Map.get(@kinds, to_string(value))
 
+  @doc """
+  Splits a raw payload into `{:ok, kind, x, y, opts}`, or `:error` when the
+  kind or the coordinates are missing or malformed.
+  """
+  @spec normalize(term()) :: {:ok, atom(), integer(), integer(), map()} | :error
+  def normalize(action) when is_map(action) do
+    kind = kind(fetch(action, "kind"))
+    x = integer(fetch(action, "x"))
+    y = integer(fetch(action, "y"))
+
+    if kind && is_integer(x) && is_integer(y) do
+      {:ok, kind, x, y, opts(action)}
+    else
+      :error
+    end
+  end
+
+  def normalize(_action), do: :error
+
   @doc "Normalises the optional crop, animal, and tool fields of a payload."
   @spec opts(map()) :: map()
   def opts(action) do
@@ -47,6 +66,17 @@ defmodule Grange.FarmAction do
   defp tool("scythe"), do: :scythe
   defp tool("hand"), do: :hand
   defp tool(_value), do: nil
+
+  defp integer(value) when is_integer(value), do: value
+
+  defp integer(value) when is_binary(value) do
+    case Integer.parse(value) do
+      {int, ""} -> int
+      _ -> nil
+    end
+  end
+
+  defp integer(_value), do: nil
 
   defp fetch(map, key), do: Map.get(map, key) || Map.get(map, String.to_atom(key))
 end
