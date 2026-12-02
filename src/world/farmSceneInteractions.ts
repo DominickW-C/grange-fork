@@ -4,11 +4,11 @@ import type { FarmBarn } from "./FarmBarn";
 import type { FarmTravel } from "./FarmTravel";
 import type { FarmFishing } from "./farmFishing";
 import type { FarmNpc } from "./farmNpc";
-import { npcAnchor, npcPrompt } from "./farmNpcPosition";
+import { npcPrompt } from "./farmNpcPosition";
 import type { FarmPropLayer } from "./farmPropLayer";
 import { nearbyGate, toggleGate } from "./gateInteraction";
+import type { HorseRiding } from "./horseRiding";
 import type { InputManager } from "./InputManager";
-import { shouldShowNpc } from "./npcStore";
 import {
 	isNearFarmSign,
 	shouldShowFarmSign,
@@ -25,6 +25,7 @@ export interface FarmInteractionArgs {
 	travel: FarmTravel;
 	barn: FarmBarn;
 	fishing: FarmFishing;
+	riding: HorseRiding;
 	farmProps: FarmPropLayer;
 	farm: ActiveFarm | null;
 	npc?: FarmNpc;
@@ -32,12 +33,13 @@ export interface FarmInteractionArgs {
 	sign?: StorylineSign;
 	onTalkToNpc: () => void;
 	onOpenHouse: () => void;
+	onOpenBrewery: () => void;
 	signPrompt?: string | null;
 	onUseSign?: () => void;
 	report: (text: string) => void;
 }
 
-/** Resolves the frame's gate, farmhand, house, barn, sign, and fishing input. */
+/** Resolves the frame's gate, farmhand, house, barn, brewery, horse, sign, and fishing input. */
 export function updateFarmInteractions(args: FarmInteractionArgs): void {
 	const hasTrain = args.farm?.has_train ?? true;
 	args.train.setVisible(hasTrain);
@@ -51,8 +53,8 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 
 	const gate = nearbyGate(args.farm?.gates ?? [], args.player.pos);
 	const house = args.farmProps.position("farmhouse");
-	const npc = shouldShowNpc(args.isOwner) ? npcAnchor(house) : null;
-	args.npc?.place(npc);
+	const npc = args.npc?.sync(args.isOwner, house) ?? null;
+	const brewery = args.isOwner ? args.farmProps.position("brewery") : null;
 	args.travel.update(
 		args.player,
 		args.input,
@@ -62,12 +64,15 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 		args.onTalkToNpc,
 		args.travel.housePrompt(args.isOwner, args.player.pos, house),
 		args.onOpenHouse,
+		brewery,
+		args.onOpenBrewery,
 		signPrompt,
 		args.onUseSign,
 	);
-	if (gate && args.input.consumePress("KeyE", "Enter")) {
+	if (gate && args.input.consumePress("KeyE")) {
 		toggleGate(args.owner, gate.gate, args.report);
 	}
 	args.barn.update(args.player, args.input, args.farmProps);
+	args.riding.update(args.player, args.input);
 	args.fishing.update(args.player.pos.y, args.input);
 }

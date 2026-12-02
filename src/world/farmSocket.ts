@@ -24,6 +24,7 @@ import {
 	catalystAppliedNotice,
 } from "./catalystMessages";
 import { attachFarmPresence, resetFarmPresence } from "./farmPresence";
+import { bindFarmChat, unbindFarmChat } from "../chat/chatClient";
 import { useNpcStore } from "./npcStore";
 
 let farmChannel: Channel | null = null;
@@ -53,6 +54,7 @@ export function emitVisitFarm(
 		if (presence) {
 			farmPresencePaused = false;
 			attachFarmPresence(farmChannel);
+			bindFarmChat(farmChannel, owner);
 			farmChannel.push("resumePresence", {});
 		}
 		cb?.({ ok: true });
@@ -108,9 +110,11 @@ export function emitVisitFarm(
 			if (previous && previous !== channel) previous.leave();
 			if (farmPresencePaused) {
 				resetFarmPresence();
+				unbindFarmChat();
 				channel.push("pausePresence", {});
 			} else {
 				attachFarmPresence(channel);
+				bindFarmChat(channel, owner);
 			}
 			cb?.({ ok: true, farm });
 		})
@@ -133,6 +137,7 @@ export function emitLeaveFarm(cb?: (res: Ack) => void): void {
 export function emitPauseFarmVisit(cb?: (res: Ack) => void): void {
 	farmPresencePaused = true;
 	resetFarmPresence();
+	unbindFarmChat();
 	farmChannel?.push("pausePresence", {});
 	cb?.({ ok: true });
 }
@@ -143,6 +148,7 @@ function leaveFarmChannel(clearFarm: boolean): void {
 	farmOwner = null;
 	farmPresencePaused = false;
 	resetFarmPresence();
+	unbindFarmChat();
 	useNpcStore.getState().setStatus(null);
 	useGameStore.getState().setSleepVote(null);
 	useGameStore.getState().setSleepResult(null);

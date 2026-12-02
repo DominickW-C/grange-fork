@@ -6,6 +6,7 @@ import {
 	MARKETPLACE_LIVESTOCK_ENTRANCE,
 	MARKETPLACE_BANK_ENTRANCE,
 	MARKETPLACE_HARDWARE_ENTRANCE,
+	MARKETPLACE_REALTOR_ENTRANCE,
 	MARKETPLACE_COLUMNS,
 	MARKETPLACE_MIN_COLUMN,
 	MARKETPLACE_MIN_ROW,
@@ -48,6 +49,7 @@ export class MarketplaceScene extends WalkingScene {
 		onAreaChange: (area: WorldArea) => void,
 		onOpenMarket: (market: MarketId) => void,
 		onOpenTravel: () => void,
+		onOpenRealtor: () => void,
 		private readonly onTalkToWalt?: () => void,
 	) {
 		super({
@@ -61,7 +63,7 @@ export class MarketplaceScene extends WalkingScene {
 			interactions: [
 				{
 					position: ex.vec(MARKETPLACE_TRAIN_STOP.x, MARKETPLACE_TRAIN_STOP.y),
-					prompt: "Press E or Enter to board the train",
+					prompt: "Press E to board the train",
 					canInteract: () => this.train?.canBoard() ?? false,
 					action: onOpenTravel,
 				},
@@ -71,7 +73,7 @@ export class MarketplaceScene extends WalkingScene {
 						MARKETPLACE_BANK_ENTRANCE.y,
 					),
 					destination: "bank",
-					prompt: "Press E or Enter to enter the bank",
+					prompt: "Press E to enter the bank",
 					radius: 72,
 				},
 				{
@@ -79,9 +81,18 @@ export class MarketplaceScene extends WalkingScene {
 						MARKETPLACE_HARDWARE_ENTRANCE.x,
 						MARKETPLACE_HARDWARE_ENTRANCE.y,
 					),
-					prompt: "Press E or Enter to shop at the hardware store",
+					prompt: "Press E to shop at the hardware store",
 					radius: 95,
 					action: () => onOpenMarket("hardware"),
+				},
+				{
+					position: ex.vec(
+						MARKETPLACE_REALTOR_ENTRANCE.x,
+						MARKETPLACE_REALTOR_ENTRANCE.y,
+					),
+					prompt: "Press E to visit the realtor",
+					radius: 90,
+					action: onOpenRealtor,
 				},
 				{
 					position: ex.vec(
@@ -89,7 +100,7 @@ export class MarketplaceScene extends WalkingScene {
 						MARKETPLACE_LIVESTOCK_ENTRANCE.y,
 					),
 					destination: "livestock-market",
-					prompt: "Press E or Enter to enter the livestock market",
+					prompt: "Press E to enter the livestock market",
 					radius: 72,
 				},
 				{
@@ -98,7 +109,7 @@ export class MarketplaceScene extends WalkingScene {
 						MARKETPLACE_CASINO_ENTRANCE.y,
 					),
 					destination: "casino",
-					prompt: "Press E or Enter to enter the casino",
+					prompt: "Press E to enter the casino",
 					radius: 105,
 				},
 				{
@@ -106,7 +117,7 @@ export class MarketplaceScene extends WalkingScene {
 						MARKETPLACE_SEED_MARKET_ENTRANCE.x,
 						MARKETPLACE_SEED_MARKET_ENTRANCE.y,
 					),
-					prompt: "Press E or Enter to enter the seed market",
+					prompt: "Press E to enter the seed market",
 					radius: 95,
 					action: () => onOpenMarket("seed"),
 				},
@@ -115,7 +126,7 @@ export class MarketplaceScene extends WalkingScene {
 						MARKETPLACE_PRODUCE_MARKET_ENTRANCE.x,
 						MARKETPLACE_PRODUCE_MARKET_ENTRANCE.y,
 					),
-					prompt: "Press E or Enter to enter the produce market",
+					prompt: "Press E to enter the produce market",
 					radius: 95,
 					action: () => onOpenMarket("produce"),
 				},

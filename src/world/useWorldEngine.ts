@@ -48,6 +48,7 @@ interface SceneCallbacks {
 	setFishingOpen: (open: boolean) => void;
 	openHouseMenu: () => void;
 	openNpcTrade: () => void;
+	openBrewery: () => void;
 	openFarmTravelMenu: () => void;
 	openMarketplaceTravelMenu: () => void;
 	openSignTravel?: () => void;
@@ -55,6 +56,7 @@ interface SceneCallbacks {
 	openScriptedPoker?: () => void;
 	/** Publishes the live engine for canvas overlays such as lighting. */
 	onEngineChange?: (engine: ex.Engine | null) => void;
+	openRealtor: () => void;
 }
 
 /** Builds the Excalibur engine and its scenes for the world route. */
@@ -108,6 +110,10 @@ export function useWorldEngine(
 			},
 			() => optionsRef.current.openHouseMenu(),
 			() => optionsRef.current.openNpcTrade(),
+			() => {
+				scene.setMenuPaused(true);
+				optionsRef.current.openBrewery();
+			},
 			() => optionsRef.current.openFarmTravelMenu(),
 			() => optionsRef.current.openSignTravel?.(),
 		);
@@ -128,6 +134,10 @@ export function useWorldEngine(
 				optionsRef.current.setMarket(id);
 			},
 			() => optionsRef.current.openMarketplaceTravelMenu(),
+			() => {
+				marketplace.setPaused(true);
+				optionsRef.current.openRealtor();
+			},
 			() => optionsRef.current.openMarketWalt?.(),
 		);
 		marketSceneRef.current = marketplace;

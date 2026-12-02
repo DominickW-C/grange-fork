@@ -18,6 +18,7 @@ defmodule Grange.FarmStore do
     Barn,
     BarnItem,
     BarnStorage,
+    Brewing,
     Crops,
     Farm,
     FarmAction,
@@ -91,6 +92,7 @@ defmodule Grange.FarmStore do
           has_train: farm.has_train,
           prop_overrides: FarmProps.overrides(owner),
           prop_inventory: FarmProps.inventory(owner),
+          brewery: Brewing.status(owner),
           storage: BarnStorage.inventory(farm),
           time: time,
           cycle_time_ms: time.cycle_time_ms,
@@ -117,7 +119,7 @@ defmodule Grange.FarmStore do
   """
   @spec action(String.t(), map(), String.t()) :: {:ok, map()} | {:error, String.t()}
   def action(owner, action, actor) when is_binary(actor) do
-    case normalize(action) do
+    case FarmAction.normalize(action) do
       {:ok, kind, x, y, opts} -> run(owner, actor, kind, x, y, opts)
       :error -> {:error, "invalid action"}
     end
@@ -355,32 +357,6 @@ defmodule Grange.FarmStore do
 
     :ok
   end
-
-  defp normalize(action) when is_map(action) do
-    kind = FarmAction.kind(fetch(action, "kind"))
-    x = to_integer(fetch(action, "x"))
-    y = to_integer(fetch(action, "y"))
-
-    if kind && is_integer(x) && is_integer(y) do
-      {:ok, kind, x, y, FarmAction.opts(action)}
-    else
-      :error
-    end
-  end
-
-  defp normalize(_action), do: :error
-
-  defp fetch(map, key), do: Map.get(map, key) || Map.get(map, String.to_atom(key))
-  defp to_integer(value) when is_integer(value), do: value
-
-  defp to_integer(value) when is_binary(value) do
-    case Integer.parse(value) do
-      {int, ""} -> int
-      _ -> nil
-    end
-  end
-
-  defp to_integer(_value), do: nil
 
   defp tile_at(owner, x, y) do
     Repo.one(from(t in Tile, where: t.owner == ^owner and t.x == ^x and t.y == ^y))

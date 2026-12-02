@@ -40,7 +40,7 @@ export class LivestockMarketScene extends WalkingScene {
 				},
 				...livestockPens.map((pen) => ({
 					position: ex.vec(pen.approachX, pen.approachY),
-					prompt: `Press E or Enter to buy a ${pen.name.toLowerCase()} ($${pen.price})`,
+					prompt: `Press E to buy a ${pen.name.toLowerCase()} ($${pen.price})`,
 					radius: 68,
 					action: () => onOpenPen(pen.id),
 				})),

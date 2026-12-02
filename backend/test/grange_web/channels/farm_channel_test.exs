@@ -4,7 +4,8 @@ defmodule GrangeWeb.FarmChannelTest do
 
   import Grange.FarmFixtures
 
-  alias Grange.{Accounts, Barn, Farm, FarmStore, Inventory, NpcQuest, PlayerItems, Repo}
+  alias Grange.{Accounts, Barn, Farm, FarmProps, FarmStore, Inventory, NpcQuest, Repo}
+
   alias GrangeWeb.ChannelCase, as: Helper
   alias GrangeWeb.Presence
 
@@ -173,6 +174,17 @@ defmodule GrangeWeb.FarmChannelTest do
     assert reply.error == "not your farm"
   end
 
+  test "a visitor cannot move the brewery even when visitor editing is on" do
+    editable_farm("Alice")
+    assert :ok = FarmProps.grant("Alice", "brewery")
+
+    {:ok, _reply, socket} = join_farm("Bob", "Alice")
+
+    ref = push(socket, "farmPropAction", %{"action" => %{"kind" => "dig", "index" => 100}})
+    assert_reply(ref, :error, reply)
+    assert reply.error == "not your farm"
+  end
+
   test "the owner can sell produce" do
     full_farm("Alice")
     FarmStore.action("Alice", %{"kind" => "till", "x" => 1, "y" => 1})
@@ -207,42 +219,6 @@ defmodule GrangeWeb.FarmChannelTest do
     assert visitor_reply.npc == nil
   end
 
-  test "the owner can queue an overnight catalyst and gets the item count back" do
-    full_farm("Alice")
-    PlayerItems.add("Alice", "gilded-dust", 1)
-    Inventory.add("Alice", "wheat-seed", 1)
-
-    FarmStore.action("Alice", %{"kind" => "till", "x" => 1, "y" => 1})
-    FarmStore.action("Alice", %{"kind" => "plant", "x" => 1, "y" => 1, "crop" => "wheat"})
-
-    {:ok, _reply, socket} = join_farm("Alice", "Alice")
-
-    assert_reply(
-      push(socket, "useCatalyst", %{"item" => "gilded-dust"}),
-      :ok,
-      reply
-    )
-
-    assert reply.pending.standard == "wheat"
-    assert reply.items["gilded-dust"] == 0
-  end
-
-  test "a visitor cannot use a catalyst" do
-    editable_farm("Alice")
-    FarmStore.ensure("Bob")
-    PlayerItems.add("Bob", "gilded-dust", 1)
-    {:ok, _reply, socket} = join_farm("Bob", "Alice")
-
-    assert_reply(
-      push(socket, "useCatalyst", %{"item" => "gilded-dust"}),
-      :error,
-      reply
-    )
-
-    assert reply.error == "not your farm"
-    assert PlayerItems.map("Bob")["gilded-dust"] == 1
-  end
-
   test "the owner can see the intro and hand in ten tomatoes" do
     full_farm("Alice")
     {:ok, _reply, socket} = join_farm("Alice", "Alice")
@@ -271,6 +247,7 @@ defmodule GrangeWeb.FarmChannelTest do
 
   test "the owner can store and retrieve items from the barn" do
     FarmStore.ensure("Alice")
+    Barn.add("Alice", "tomato", 2)
 
     {:ok, _reply, socket} =
       signed_socket("Alice") |> subscribe_and_join(GrangeWeb.FarmChannel, "farm:Alice")

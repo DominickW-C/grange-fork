@@ -13,4 +13,17 @@ defmodule Grange.FarmActionTest do
     assert FarmAction.opts(%{"animal" => "pig"})[:animal] == "pig"
     assert FarmAction.opts(%{"animal" => "dragon"})[:animal] == nil
   end
+
+  test "normalize/1 splits a payload into kind, coordinates, and opts" do
+    assert FarmAction.normalize(%{"kind" => "plant", "x" => 3, "y" => "4", "crop" => "wheat"}) ==
+             {:ok, :plant, 3, 4, %{crop: "wheat", animal: nil, tool: nil}}
+
+    assert FarmAction.normalize(%{"kind" => "till", "x" => 0, "y" => 0}) ==
+             {:ok, :till, 0, 0, %{crop: nil, animal: nil, tool: nil}}
+
+    assert FarmAction.normalize(%{"kind" => "dance", "x" => 0, "y" => 0}) == :error
+    assert FarmAction.normalize(%{"kind" => "till", "x" => "left", "y" => 0}) == :error
+    assert FarmAction.normalize(%{"kind" => "till", "x" => 0}) == :error
+    assert FarmAction.normalize(nil) == :error
+  end
 end

@@ -36,6 +36,10 @@ export function handleFarmPropClick(
 			report("The train stays at the station.");
 			return true;
 		}
+		if (target.asset === "brewery" && useGameStore.getState().username !== owner) {
+			report("Only the farm owner can move the brewery.");
+			return true;
+		}
 		emitFarmPropAction(owner, { kind: "dig", index: target.index }, (result) =>
 			report(
 				result.ok

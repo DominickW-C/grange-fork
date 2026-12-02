@@ -1,34 +1,35 @@
 import type * as ex from "excalibur";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { chatAvailable } from "../chat/chatAvailability";
+import { useChatRoom } from "../chat/useChatRoom";
 import { Hud } from "../inventory/Hud";
 import { InventoryPanel } from "../inventory/InventoryPanel";
 import { farmToolForItem } from "../inventory/items";
-import { useNotificationStore } from "../notifications/notificationStore";
 import { PauseMenu } from "../pause/PauseMenu";
 import { usePauseStore } from "../pause/pauseStore";
-import { emitLeaveFarm, emitPauseFarmVisit, emitVisitFarm } from "../socket";
 import { useGameStore } from "../store";
 import "../inventory/inventory.css";
 import { useInventoryStore } from "../inventory/inventoryStore";
 import { useInventoryKeys } from "../inventory/useInventoryKeys";
 import { useInventoryPersistence } from "../inventory/useInventoryPersistence";
 import type { BankScene } from "./BankScene";
+import { BreweryPanel } from "./BreweryPanel";
 import type { CasinoScene } from "./CasinoScene";
 import { ComboCounter } from "./ComboCounter";
 import type { FarmMapScene } from "./FarmMapScene";
 import { FarmStatusHud } from "./FarmStatusHud";
 import type { FarmHudSnapshot } from "./farmHud";
-import { subscribeFarmPeers } from "./farmPresence";
 import "./farmMap.css";
-import { leaveHub, subscribeHubPeers } from "./hubClient";
+import { useFarmPeers } from "./useFarmPeers";
 import { LightingOverlay } from "./LightingOverlay";
 import type { LivestockMarketScene } from "./LivestockMarketScene";
 import type { MarketplaceScene } from "./MarketplaceScene";
 import { FarmMapOverlays } from "./FarmMapOverlays";
 import { useFarmMapOverlaysState } from "./useFarmMapOverlaysState";
-import { SleepVoteToast } from "./SleepVoteToast";
+import { RealtorPanel } from "./RealtorPanel";
 import { useBarnReconcile } from "./useBarnReconcile";
+import { useBrewery } from "./useBrewery";
 import { useFarmMarket } from "./useFarmMarket";
 import {
 	useFarmItemNotices,
@@ -37,9 +38,13 @@ import {
 import { useHouseMenu } from "./useHouseMenu";
 import { useLivestockPurchase } from "./useLivestockPurchase";
 import { useNpcTrade } from "./useNpcTrade";
+import { useRealtor } from "./useRealtor";
+import { useFarmVisit } from "./useFarmVisit";
+import { useWelcomeNotice } from "./useWelcomeNotice";
 import { useWorldEngine } from "./useWorldEngine";
 import { useWorldTravel } from "./useWorldTravel";
 import type { WorldArea } from "./WalkingScene";
+import { WorldOverlays } from "./WorldOverlays";
 
 export default function FarmMap() {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -59,7 +64,6 @@ export default function FarmMap() {
 	const heldTool = farmToolForItem(heldItem);
 	const setInventoryOpen = useInventoryStore((s) => s.setInventoryOpen);
 	const inventoryHydrated = useInventoryStore((s) => s.inventoryHydrated);
-	const pushNotice = useNotificationStore((s) => s.push);
 	const paused = usePauseStore((s) => s.paused);
 	const setPaused = usePauseStore((s) => s.setPaused);
 	const { owner } = useParams<{ owner?: string }>();
@@ -74,6 +78,8 @@ export default function FarmMap() {
 	const target = owner ?? username;
 	const isOwner = target === username;
 	const [area, setArea] = useState<WorldArea>("Farm");
+	useChatRoom(area);
+	useFarmVisit(target, area, navigate);
 	const {
 		market,
 		marketMessage,
@@ -82,26 +88,6 @@ export default function FarmMap() {
 		closeMarket,
 		itemControls,
 	} = useFarmMarket(target, isOwner);
-
-	useEffect(() => {
-		if (!target) return;
-
-		const onFarm = area === "Farm";
-		// The farm snapshot feeds the HUD and `data-world-ready` even when the
-		// world boots into a hub, so join it first and only then decide whether
-		// the player should publish farm presence.
-		emitVisitFarm(
-			target,
-			(res) => {
-				if (!res.ok) navigate("/dashboard", { replace: true });
-			},
-			onFarm,
-		);
-		if (!onFarm) emitPauseFarmVisit();
-	}, [target, area, navigate]);
-
-	// Unmounting the world must clear the active farm and presence.
-	useEffect(() => () => emitLeaveFarm(), []);
 
 	// Selecting a hotbar slot drives the farm hint (the hotbar is the single
 	// tool selector). The action itself reads the held item directly.
@@ -128,10 +114,13 @@ export default function FarmMap() {
 	useInventoryPersistence(inventoryHydrated, username);
 
 	const [travelPrompt, setTravelPrompt] = useState<string | null>(null);
-	const [hubPeers, setHubPeers] = useState<string[]>([]);
-	const [farmPeers, setFarmPeers] = useState<string[]>([]);
+	const { hubPeers, farmPeers } = useFarmPeers();
 	const livestock = useLivestockPurchase(isOwner, username);
 	const { select: selectAnimal, setMessage: setLivestockMessage } = livestock;
+	const realtor = useRealtor(() => marketSceneRef.current?.setPaused(false));
+	const brewery = useBrewery(target, () =>
+		sceneRef.current?.setMenuPaused(false),
+	);
 	const [fishingOpen, setFishingOpen] = useState(false);
 	const [engineReady, setEngineReady] = useState(false);
 	const { houseOpen, openHouseMenu, closeHouseMenu } = useHouseMenu(sceneRef);
@@ -168,14 +157,6 @@ export default function FarmMap() {
 		setFishingOpen,
 		engineRef,
 	});
-
-	// Names only change on join/leave, so this does not re-render per frame.
-	useEffect(() => subscribeHubPeers(setHubPeers), []);
-	useEffect(() => subscribeFarmPeers(setFarmPeers), []);
-
-	// The scenes leave the hub when they deactivate; this covers unmounts.
-	useEffect(() => () => leaveHub(), []);
-
 	useWorldEngine({
 		canvasRef,
 		engineRef,
@@ -199,26 +180,17 @@ export default function FarmMap() {
 		setFishingOpen,
 		openHouseMenu,
 		openNpcTrade: openNpc,
+		openBrewery: brewery.openBrewery,
 		openFarmTravelMenu,
 		openMarketplaceTravelMenu,
 		openSignTravel: overlays.openSignTravel,
 		openMarketWalt: overlays.openMarketWalt,
 		openScriptedPoker: overlays.openScriptedPoker,
+		openRealtor: realtor.openRealtor,
 		onEngineChange: setGameEngine,
 	});
 
-	// Route farm hints and errors into the bottom-left feed.
-	useEffect(() => {
-		if (hud.message) pushNotice(hud.message, "system");
-	}, [hud.message, pushNotice]);
-
-	useEffect(() => {
-		if (!target) return;
-		pushNotice(
-			isOwner ? "Welcome to your farm." : `Visiting ${target}'s farm.`,
-			"system",
-		);
-	}, [target, isOwner, pushNotice]);
+	useWelcomeNotice(target, isOwner, hud.message);
 
 	// Leaving the world closes any open overlay so re-entry starts fresh.
 	useEffect(() => {
@@ -234,6 +206,19 @@ export default function FarmMap() {
 	// be dropped by emitFarmAction, so the world isn't interactive yet.
 	const worldReady =
 		engineReady && farm !== null && (!isOwner || inventoryHydrated);
+
+	// DOM windows that own the screen also own Enter, so chat stays closed.
+	const chatEnabled = chatAvailable(
+		market,
+		overlays.casinoOverlay,
+		overlays.bankDesk,
+		livestock.pen,
+		fishingOpen,
+		houseOpen,
+		npcOpen,
+		realtor.realtorOpen,
+		brewery.breweryOpen,
+	);
 
 	return (
 		<main
@@ -258,6 +243,8 @@ export default function FarmMap() {
 				area={area}
 				gameCanvasRef={canvasRef}
 			/>
+			<RealtorPanel realtor={realtor} onClose={realtor.closeRealtor} />
+			<BreweryPanel brewery={brewery} onClose={brewery.closeBrewery} />
 			{travelPrompt && (
 				<div
 					className={`farm-map-travel-prompt${travelPrompt.includes("closed") ? " farm-map-travel-prompt-closed" : ""}`}
@@ -267,12 +254,16 @@ export default function FarmMap() {
 				</div>
 			)}
 			{area === "Farm" && <FarmStatusHud hud={hud} />}
-			{!market && (!isOwner || inventoryHydrated) && (
-				<Hud tiles={farm?.tiles.length ?? 0} hovered={hud.hovered} />
+			{!market && !realtor.realtorOpen && (!isOwner || inventoryHydrated) && (
+				<Hud
+					tiles={farm?.tiles.length ?? 0}
+					hovered={hud.hovered}
+					chatEnabled={chatEnabled}
+				/>
 			)}
 			<ComboCounter />
 			<InventoryPanel />
-			<SleepVoteToast />
+			<WorldOverlays />
 			{paused && <PauseMenu />}
 			<FarmMapOverlays
 				market={market}

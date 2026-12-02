@@ -2,6 +2,7 @@ import type { ActiveFarm } from "../../shared/types";
 import {
 	isMovablePropAsset,
 	props,
+	PURCHASABLE_PROP_TEMPLATES,
 	type MapProp,
 	type MovablePropKey,
 } from "./mapData";
@@ -17,7 +18,7 @@ export function placedFarmProps(
 	hasTrain = true,
 ): PlacedFarmProp[] {
 	const byIndex = new Map(overrides.map((change) => [change.index, change]));
-	return props.flatMap((original, index) => {
+	const starter = props.flatMap((original, index) => {
 		if (original.asset === "starter-train" && !hasTrain) return [];
 		const change = byIndex.get(index);
 		if (
@@ -29,6 +30,13 @@ export function placedFarmProps(
 		if (change.carried) return [];
 		return [{ ...original, x: change.x, y: change.y, index }];
 	});
+	const purchased = overrides.flatMap((change) => {
+		if (change.carried || props[change.index]) return [];
+		const template = PURCHASABLE_PROP_TEMPLATES[change.asset as MovablePropKey];
+		if (!template || template.asset !== change.asset) return [];
+		return [{ ...template, x: change.x, y: change.y, index: change.index }];
+	});
+	return [...starter, ...purchased];
 }
 
 export function movablePropAt(index: number): MovablePropKey | null {
