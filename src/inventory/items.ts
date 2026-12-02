@@ -3,6 +3,8 @@ import type { FarmToolId } from "../../shared/farm";
 import type { FishId, RodId } from "../world/fishingData";
 import type { MovablePropKey } from "../world/mapData";
 import type { AnimalId } from "../world/livestockData";
+import { BREW_ITEM_DEFS, type BrewItemId } from "./brewItems";
+import { MATERIAL_ITEM_DEFS, type MaterialItemId } from "./materialItems";
 import { CATALYST_ITEMS, FISH_ITEMS, ROD_ITEMS } from "./specialItems";
 
 export type ItemId =
@@ -26,6 +28,8 @@ export type ItemId =
 	| "gate"
 	| "shovel"
 	| "sprinkler"
+	| MaterialItemId
+	| BrewItemId
 	| AnimalId
 	| RodId
 	| FishId
@@ -38,6 +42,8 @@ export type ItemKind =
 	| "fish"
 	| "building"
 	| "animal"
+	| "material"
+	| "drink"
 	| "catalyst";
 
 export interface ItemDef {
@@ -51,6 +57,8 @@ export interface ItemDef {
 }
 
 export const ITEMS: Record<ItemId, ItemDef> = {
+	...MATERIAL_ITEM_DEFS,
+	...BREW_ITEM_DEFS,
 	...ROD_ITEMS,
 	...FISH_ITEMS,
 	...CATALYST_ITEMS,
@@ -189,14 +197,10 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 	},
 	shovel: {
 		id: "shovel", name: "Shovel", kind: "tool", maxStack: 1,
-		icon: "/assets/farm/objects/shovel.svg",
-		description: "Click a fence or farm object to dig it up into inventory.",
+		icon: "/assets/farm/objects/shovel.svg", description: "Click a fence or farm object to dig it up into inventory.",
 	},
 	sprinkler: {
-		id: "sprinkler",
-		name: "Sprinkler",
-		kind: "building",
-		maxStack: 99,
+		id: "sprinkler", name: "Sprinkler", kind: "building", maxStack: 99,
 		icon: "/assets/farm/objects/sprinkler.webp",
 		description: "Place on a tile corner to keep the four surrounding tiles watered.",
 	},
@@ -218,6 +222,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 		icon: "/assets/farm/buildings/barn.webp", description: "Place your barn on clear ground." },
 	greenhouse: { id: "greenhouse", name: "Greenhouse", kind: "building", maxStack: 99,
 		icon: "/assets/farm/buildings/greenhouse.webp", description: "Place your greenhouse on clear ground." },
+	brewery: { id: "brewery", name: "Brewery", kind: "building", maxStack: 1,
+		icon: "/assets/marketplace/realtor/brewery.png",
+		description: "Place on your home farm. Brewing comes later." },
 	well: { id: "well", name: "Well", kind: "building", maxStack: 99,
 		icon: "/assets/farm/objects/well.webp", description: "Place a well on clear ground." },
 	bench: { id: "bench", name: "Bench", kind: "building", maxStack: 99,

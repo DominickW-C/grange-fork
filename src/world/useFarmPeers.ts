@@ -2,20 +2,16 @@ import { useEffect, useState } from "react";
 import { subscribeFarmPeers } from "./farmPresence";
 import { leaveHub, subscribeHubPeers } from "./hubClient";
 
-/** Subscribes to hub and farm peers for the data attributes and rendering. */
-export function useFarmPeers() {
+/**
+ * Tracks hub and farm visitor names for HUD telemetry and e2e test tags.
+ */
+export function useFarmPeers(): { hubPeers: string[]; farmPeers: string[] } {
 	const [hubPeers, setHubPeers] = useState<string[]>([]);
 	const [farmPeers, setFarmPeers] = useState<string[]>([]);
 
-	useEffect(() => {
-		const unsubHub = subscribeHubPeers(setHubPeers);
-		const unsubFarm = subscribeFarmPeers(setFarmPeers);
-		return () => {
-			unsubHub();
-			unsubFarm();
-			leaveHub();
-		};
-	}, []);
+	useEffect(() => subscribeHubPeers(setHubPeers), []);
+	useEffect(() => subscribeFarmPeers(setFarmPeers), []);
+	useEffect(() => () => leaveHub(), []);
 
 	return { hubPeers, farmPeers };
 }

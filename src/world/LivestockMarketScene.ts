@@ -31,10 +31,7 @@ export class LivestockMarketScene extends WalkingScene {
 				{
 					position: ex.vec(LIVESTOCK_EXIT.x, LIVESTOCK_EXIT.y),
 					destination: "marketplace",
-					destinationSpawn: {
-						x: MARKETPLACE_LIVESTOCK_ENTRANCE.x,
-						y: MARKETPLACE_LIVESTOCK_ENTRANCE.y + 48,
-					},
+					destinationSpawn: { x: MARKETPLACE_LIVESTOCK_ENTRANCE.x, y: MARKETPLACE_LIVESTOCK_ENTRANCE.y + 48 },
 					prompt: "Press E to leave the livestock market",
 					radius: 54,
 				},

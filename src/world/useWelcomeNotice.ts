@@ -2,12 +2,13 @@ import { useEffect } from "react";
 import { useNotificationStore } from "../notifications/notificationStore";
 
 /**
- * Announces whose farm the player just entered in the notification feed, so
- * the feed always has a `[GRANGE]` line beside the room's chat.
+ * Announces whose farm the player just entered in the notification feed, and
+ * forwards farm hints into the feed beside the room's chat.
  */
 export function useWelcomeNotice(
 	target: string | undefined,
 	isOwner: boolean,
+	hudMessage?: string | null,
 ): void {
 	const pushNotice = useNotificationStore((s) => s.push);
 
@@ -18,4 +19,8 @@ export function useWelcomeNotice(
 			"system",
 		);
 	}, [target, isOwner, pushNotice]);
+
+	useEffect(() => {
+		if (hudMessage) pushNotice(hudMessage, "system");
+	}, [hudMessage, pushNotice]);
 }

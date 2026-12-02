@@ -11,13 +11,17 @@ defmodule Grange.FarmTick do
 
   import Ecto.Query
 
-  alias Grange.{Farm, FarmGreenhouse, FarmSprinklers, Repo, Tile}
+  alias Grange.{Brewing, Farm, FarmGreenhouse, FarmSprinklers, Repo, Tile}
 
   @spec run(integer()) :: [String.t()]
   def run(now) do
     sprinkled = FarmSprinklers.water_tick(now)
     greenhouses = FarmGreenhouse.tick(now)
-    Enum.uniq(sprinkled ++ ripen(now) ++ revert_untended(now) ++ greenhouses) |> Enum.sort()
+
+    Enum.uniq(
+      sprinkled ++ ripen(now) ++ revert_untended(now) ++ greenhouses ++ Brewing.finish_due(now)
+    )
+    |> Enum.sort()
   end
 
   defp ripen(now) do

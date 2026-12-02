@@ -17,7 +17,6 @@ import {
 	reasonOf,
 	socket,
 } from "../socket";
-import { bindFarmChat, unbindFarmChat } from "../chat/chatClient";
 import { useGameStore } from "../store";
 import { useNotificationStore } from "../notifications/notificationStore";
 import {
@@ -25,6 +24,7 @@ import {
 	catalystAppliedNotice,
 } from "./catalystMessages";
 import { attachFarmPresence, resetFarmPresence } from "./farmPresence";
+import { bindFarmChat, unbindFarmChat } from "../chat/chatClient";
 import { useNpcStore } from "./npcStore";
 
 let farmChannel: Channel | null = null;
