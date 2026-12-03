@@ -53,13 +53,17 @@ export function pickupAnimal(
 	animal: AnimalId,
 	x: number,
 	y: number,
+	id: number,
 	report: (text: string) => void,
 ): void {
-	emitFarmAction(owner, { kind: "remove_animal", x, y }, (result) =>
-		report(
-			result.ok
-				? `${animal} returned to inventory.`
-				: (result.error ?? `Could not pick up ${animal}.`),
-		),
+	emitFarmAction(
+		owner,
+		{ kind: "remove_animal", x, y, animal_id: id },
+		(result) =>
+			report(
+				result.ok
+					? `${animal} returned to inventory.`
+					: (result.error ?? `Could not pick up ${animal}.`),
+			),
 	);
 }

@@ -25,6 +25,7 @@ export interface FarmInteractionArgs {
 	riding: HorseRiding;
 	farmProps: FarmPropLayer;
 	farm: ActiveFarm | null;
+	step: number;
 	npc?: FarmNpc;
 	onTalkToNpc: () => void;
 	onOpenHouse: () => void;
@@ -36,7 +37,7 @@ export interface FarmInteractionArgs {
 export function updateFarmInteractions(args: FarmInteractionArgs): void {
 	const gate = nearbyGate(args.farm?.gates ?? [], args.player.pos);
 	const house = args.farmProps.position("farmhouse");
-	const npc = args.npc?.sync(args.isOwner, house) ?? null;
+	const npc = args.npc?.sync(args.isOwner, house, args.player.pos, args.step, args.farm?.land_level ?? 0) ?? null;
 	const brewery = args.isOwner ? args.farmProps.position("brewery") : null;
 	args.travel.update(
 		args.player,
@@ -46,7 +47,10 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 			args.barn.prompt(args.player, args.farmProps) ??
 			args.greenhouse?.prompt(args.player, args.farmProps),
 		npcPrompt(args.player.pos, npc),
-		args.onTalkToNpc,
+		() => {
+			args.npc?.talkTo(args.player.pos);
+			args.onTalkToNpc();
+		},
 		args.travel.housePrompt(args.isOwner, args.player.pos, house),
 		args.onOpenHouse,
 		brewery,

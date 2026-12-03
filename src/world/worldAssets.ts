@@ -17,6 +17,7 @@ import {
 } from "./resources";
 import { sprinklerResources } from "./sprinklerResources";
 import type { WorldSceneName } from "./WalkingScene";
+import { waltImages } from "./waltSprites";
 
 function unique(groups: ex.ImageSource[][]): ex.ImageSource[] {
 	return [...new Set(groups.flat())];
@@ -34,6 +35,7 @@ const farmAssets = unique([
 	resources,
 	sprinklerResources,
 	animalAnimationResources,
+	waltImages,
 ]);
 
 /** The shared player sprite every scene draws. */
