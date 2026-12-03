@@ -10,6 +10,7 @@ import {
 	registerFast,
 	tapFarmTile,
 	uniqueName,
+	unlockTrain,
 	waitForWorld,
 	walkUntilPrompt,
 	worldPoint,
@@ -328,6 +329,7 @@ test("a visitor sees another farm read-only but can toggle its gates", async ({
 	test.setTimeout(150_000);
 	const owner = uniqueName("Owner");
 	await registerFast(page, owner);
+	await unlockTrain(page);
 	await page.keyboard.press("5");
 	await clickFarmTile(page, 8, 8);
 	await expect(page.getByTestId("slot-hotbar-4")).toHaveAttribute(
@@ -349,6 +351,7 @@ test("a visitor sees another farm read-only but can toggle its gates", async ({
 	await page.waitForURL("**/");
 
 	await registerFast(page, uniqueName("Visitor"));
+	await unlockTrain(page);
 	await page.goto(`/farms/${encodeURIComponent(owner)}`);
 
 	await expect(page.locator("canvas[aria-label^='Farm map']")).toBeVisible();

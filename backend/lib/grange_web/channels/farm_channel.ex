@@ -28,7 +28,6 @@ defmodule GrangeWeb.FarmChannel do
     FarmGateActions,
     FarmPresence,
     FarmProps,
-    FarmSettings,
     FarmStore,
     Inventory,
     NpcQuest,
