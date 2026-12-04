@@ -53,9 +53,10 @@ export function pickupAnimal(
 	animal: AnimalId,
 	x: number,
 	y: number,
+	id: number,
 	report: (text: string) => void,
 ): void {
-	emitFarmAction(owner, { kind: "remove_animal", x, y }, (result) =>
+	emitFarmAction(owner, { kind: "remove_animal", x, y, animal_id: id }, (result) =>
 		report(
 			result.ok
 				? `${animal} returned to inventory.`

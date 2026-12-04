@@ -42,6 +42,7 @@ import { useRealtor } from "./useRealtor";
 import { useFarmVisit } from "./useFarmVisit";
 import { useWelcomeNotice } from "./useWelcomeNotice";
 import { useWorldEngine } from "./useWorldEngine";
+import { FarmCanvas } from "./FarmLoading";
 import { useWorldTravel } from "./useWorldTravel";
 import type { WorldArea } from "./WalkingScene";
 import { WorldOverlays } from "./WorldOverlays";
@@ -123,6 +124,7 @@ export default function FarmMap() {
 	);
 	const [fishingOpen, setFishingOpen] = useState(false);
 	const [engineReady, setEngineReady] = useState(false);
+	const [engineError, setEngineError] = useState(false);
 	const { houseOpen, openHouseMenu, closeHouseMenu } = useHouseMenu(sceneRef);
 	const {
 		status: npcStatus,
@@ -171,6 +173,7 @@ export default function FarmMap() {
 		setArea,
 		setHud,
 		setEngineReady,
+		setEngineError,
 		setMarket,
 		setMarketMessage,
 		selectAnimal,
@@ -233,11 +236,7 @@ export default function FarmMap() {
 				.map((s) => `${s.x},${s.y}`)
 				.join(";")}
 		>
-			<canvas
-				ref={canvasRef}
-				className="farm-map-canvas"
-				aria-label={`${area} map. Use WASD or arrow keys to walk.`}
-			/>
+			<FarmCanvas canvasRef={canvasRef} area={area} ready={worldReady} failed={engineError} />
 			<LightingOverlay
 				engine={gameEngine}
 				area={area}

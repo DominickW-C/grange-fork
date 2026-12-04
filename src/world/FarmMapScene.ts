@@ -67,7 +67,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	private readonly placement = new FarmPlacementPreview(this, this.farmProps);
 	private readonly fencePlacement = new FencePlacementPreview(this);
 	private readonly sprinklers = new SprinklerLayer(this);
-	private readonly animals = new AnimalLayer(this);
+	private readonly animals = new AnimalLayer(this, () => this.isOwner);
 	private readonly animalPlacement = new AnimalPlacementPreview(this);
 	private readonly sprinklerPlacement = new SprinklerPlacementPreview(this);
 	private paintedLandLevel = -1;
@@ -251,12 +251,25 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		);
 
 		updateFarmInteractions({
-			owner: this.owner, isOwner: this.isOwner, player: this.player, input: this.inputManager,
-			train: this.train, travel: this.travel, barn: this.barn, fishing: this.fishing,
-			riding: this.riding, farmProps: this.farmProps, farm, npc: this.npc,
-			npcStatus: useNpcStore.getState().status, sign: this.sign,
-			onTalkToNpc: this.onTalkToNpc, onOpenHouse: this.onOpenHouse,
-			onOpenBrewery: this.onOpenBrewery, onUseSign: this.onOpenSignTravel,
+			owner: this.owner,
+			isOwner: this.isOwner,
+			player: this.player,
+			input: this.inputManager,
+			train: this.train,
+			travel: this.travel,
+			barn: this.barn,
+			fishing: this.fishing,
+			riding: this.riding,
+			farmProps: this.farmProps,
+			farm,
+			npc: this.npc,
+			step,
+			npcStatus: useNpcStore.getState().status,
+			sign: this.sign,
+			onTalkToNpc: this.onTalkToNpc,
+			onOpenHouse: this.onOpenHouse,
+			onOpenBrewery: this.onOpenBrewery,
+			onUseSign: this.onOpenSignTravel,
 			report: (message) => this.hud.report(message),
 		});
 
