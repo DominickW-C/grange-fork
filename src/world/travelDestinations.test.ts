@@ -80,4 +80,15 @@ describe("trainDestinations", () => {
 			"farm-Zed",
 		]);
 	});
+
+	it("hides other farms when player has not unlocked the train", () => {
+		const options = trainDestinations(
+			{ kind: "marketplace" },
+			farms,
+			"me",
+			false,
+		);
+
+		expect(ids(options)).toEqual(["home"]);
+	});
 });

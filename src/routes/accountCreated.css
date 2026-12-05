@@ -6,8 +6,9 @@
 	align-items: center;
 	justify-content: center;
 	padding: 1.5rem;
-	background: rgba(23, 17, 10, 0.92);
-	backdrop-filter: blur(4px);
+	background: rgba(14, 10, 8, 0.72);
+	backdrop-filter: blur(3px);
+	image-rendering: pixelated;
 }
 
 .account-created-panel {
@@ -15,32 +16,31 @@
 	max-height: calc(100vh - 3rem);
 	overflow: auto;
 	padding: 1.5rem;
-	border: 1px solid rgba(240, 192, 64, 0.45);
-	border-radius: 0.75rem;
-	background:
-		radial-gradient(
-			600px 300px at 50% 0%,
-			rgba(240, 192, 64, 0.12),
-			transparent 70%
-		),
-		var(--barn);
+	border: 4px solid #2b1709;
+	border-radius: 0.25rem;
+	background: #6e472b;
 	box-shadow:
-		0 0 32px rgba(0, 0, 0, 0.6),
-		inset 0 0 0 1px rgba(155, 90, 143, 0.25);
+		inset 0 0 0 4px #9c683e,
+		inset 0 0 0 8px #4d2f18,
+		0 10px 0 rgba(0, 0, 0, 0.45);
 	text-align: center;
+	color: #fff6e5;
 }
 
 .account-created-title {
 	margin: 0 0 0.35rem;
-	color: var(--barn-red);
+	color: #f0c040;
 	font-size: 2rem;
-	text-shadow: 0 0 14px rgba(214, 69, 65, 0.45);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	text-shadow: 2px 2px 0 #2b1709;
 }
 
 .account-created-subtitle {
 	margin: 0 0 1rem;
-	color: var(--husk);
+	color: #d8c39e;
 	font-size: 0.85rem;
+	font-weight: 700;
 	letter-spacing: 0.05em;
 }
 
@@ -59,30 +59,40 @@
 	width: 100%;
 	height: auto;
 	margin: 0 auto 1.25rem;
-	background: transparent;
+	border: 4px solid #3c2412;
+	border-radius: 0.2rem;
+	background: #d8c39e;
+	box-shadow: inset 0 4px 0 #bda57e;
 }
 
 .account-created-continue {
 	appearance: none;
 	padding: 0.65rem 2rem;
-	border: 1px solid rgba(214, 69, 65, 0.6);
-	border-radius: 0.25rem;
-	background: rgba(214, 69, 65, 0.1);
-	color: var(--barn-red);
+	border: 3px solid #233311;
+	border-radius: 0.2rem;
+	background: #6b8e3d;
+	box-shadow:
+		inset 0 3px 0 #8fb55b,
+		0 3px 0 #1a260c;
+	color: #ffffff;
 	font-family: var(--font-display);
 	font-size: 0.95rem;
 	font-weight: 700;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
+	text-shadow: 1px 1px 0 #233311;
 	cursor: pointer;
-	transition:
-		background 120ms ease,
-		box-shadow 120ms ease;
 }
 
 .account-created-continue:hover,
 .account-created-continue:focus-visible {
-	background: rgba(214, 69, 65, 0.22);
-	box-shadow: 0 0 14px rgba(214, 69, 65, 0.5);
+	background: #7ca349;
 	outline: none;
+}
+
+.account-created-continue:active {
+	transform: translateY(2px);
+	box-shadow:
+		inset 0 2px 0 #8fb55b,
+		0 1px 0 #1a260c;
 }

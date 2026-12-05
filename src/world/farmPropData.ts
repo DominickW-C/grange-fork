@@ -14,9 +14,13 @@ export interface PlacedFarmProp extends MapProp {
 type Override = ActiveFarm["prop_overrides"][number];
 
 /** Apply per-farm overrides to the shared starter layout; the train stays fixed. */
-export function placedFarmProps(overrides: Override[]): PlacedFarmProp[] {
+export function placedFarmProps(
+	overrides: Override[],
+	hasTrain = true,
+): PlacedFarmProp[] {
 	const byIndex = new Map(overrides.map((change) => [change.index, change]));
 	const starter = props.flatMap((original, index) => {
+		if (original.asset === "starter-train" && !hasTrain) return [];
 		const change = byIndex.get(index);
 		if (STARTER_CARRIED_PROPS.has(index)) {
 			if (!change || change.asset !== original.asset || change.carried)

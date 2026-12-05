@@ -49,6 +49,8 @@ export interface FarmToolHost {
 	performAction(column: number, row: number): void;
 	/** True when the shovel click landed on another player. */
 	bonkAt(pos: ex.Vector): boolean;
+	sign?: import("./storylineSign").StorylineSign;
+	onUseSign?: () => void;
 }
 
 /**
@@ -74,6 +76,7 @@ export class FarmToolInput {
 			}
 			if (this.host.barn.handleClick(evt.worldPos, item, this.host.farmProps)) return;
 			if (this.host.greenhouse?.handleClick(evt.worldPos, item, this.host.farmProps)) return;
+			if (this.host.sign?.handleClick(evt.worldPos)) { this.host.onUseSign?.(); return; }
 			const farm = useGameStore.getState().activeFarm;
 			if (item && isMovablePropAsset(item) && farm) {
 				if (!this.mayMoveProps()) return this.host.reportReadOnly();

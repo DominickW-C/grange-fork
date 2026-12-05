@@ -21,6 +21,7 @@ import { updateFarmerGraphics } from "./farmerSprite";
 import { FarmFishing } from "./farmFishing";
 import type { FarmHudSnapshot } from "./farmHud";
 import { FarmNpc } from "./farmNpc";
+import { useNpcStore } from "./npcStore";
 import { canEditFarm } from "./farmPermissions";
 import { canRearrangeProps } from "./farmPropActions";
 import { FarmPropLayer } from "./farmPropLayer";
@@ -46,6 +47,7 @@ import { SprinklerPlacementPreview } from "./SprinklerPlacementPreview";
 import { farmWalkObstacles, setFarmLandLevel } from "./sceneObstacles";
 import { SprinklerLayer } from "./sprinklerRendering";
 import { SweepFx } from "./sweepFx";
+import { shouldShowFarmSign, StorylineSign } from "./storylineSign";
 import { findTrainRest, TrainController } from "./train";
 import type { SceneActivationData, WorldArea } from "./WalkingScene";
 
@@ -71,9 +73,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	private readonly sprinklerPlacement = new SprinklerPlacementPreview(this);
 	private paintedLandLevel = -1;
 	private toolInput!: FarmToolInput;
-	private readonly hud = new FarmSceneHud((snapshot) =>
-		this.onFarmUpdate?.(snapshot),
-	);
+	private readonly hud = new FarmSceneHud((s) => this.onFarmUpdate?.(s));
 	private deactivated = false;
 	private readonly travel: FarmTravel;
 	private readonly riding: HorseRiding;
@@ -85,6 +85,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	private readonly onOpenBrewery: () => void;
 	private npc?: FarmNpc;
 	private train!: TrainController;
+	private sign!: StorylineSign;
 	private presence?: FarmScenePresence;
 	private paused = false;
 	/** Wall-clock gameplay step; see `frameClock.ts`. */
@@ -100,6 +101,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		onTalkToNpc: () => void,
 		onOpenBrewery: () => void,
 		onOpenTravel: () => void,
+		private readonly onOpenSignTravel?: () => void,
 	) {
 		super();
 		this.onOpenHouse = onOpenHouse;
@@ -135,11 +137,14 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 		// Populate saved farm props and their collision/tool footprints.
 		const farm = useGameStore.getState().activeFarm;
+		const hasTrain = farm?.has_train !== false;
+		this.farmProps.set(farm?.prop_overrides ?? [], hasTrain);
 		setFarmLandLevel(farm?.land_level ?? 0);
 		this.syncFarmLayers(farm);
 
 		// The train is animated separately from the static prop layer.
 		this.train = new TrainController(findTrainRest(props), this);
+		this.sign = new StorylineSign(this);
 
 		this.player = createFarmPlayer(this);
 		this.presence = new FarmScenePresence(this, this.player, (t) => this.hud.report(t));
@@ -160,16 +165,16 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			sprinklerPlacement: this.sprinklerPlacement,
 			animalPlacement: this.animalPlacement,
 			animals: this.animals,
-			canEdit: () =>
-				canEditFarm(useGameStore.getState().activeFarm, this.isOwner),
+			canEdit: () => canEditFarm(useGameStore.getState().activeFarm, this.isOwner),
 			canRearrangeProps: () => canRearrangeProps(this.isOwner),
 			isDeactivated: () => this.deactivated,
-			report: (message) => this.hud.report(message),
-			reportReadOnly: () =>
-				this.hud.report("The owner has visitor editing off."),
+			report: (msg) => this.hud.report(msg),
+			reportReadOnly: () => this.hud.report("The owner has visitor editing off."),
 			updateHover: (pos) => this.hud.hover(pos),
-			performAction: (column, row) => this.performAction(column, row),
+			performAction: (c, r) => this.performAction(c, r),
 			bonkAt: (pos) => this.presence?.bonkAt(pos.x, pos.y) ?? false,
+			sign: this.sign,
+			onUseSign: this.onOpenSignTravel,
 		});
 		this.toolInput.attach(engine);
 
@@ -194,7 +199,16 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.paused = false;
 		this.frameClock.reset();
 		this.travel.activate();
+		if (context.data?.spawn) {
+			this.player.pos = ex.vec(context.data.spawn.x, context.data.spawn.y);
+		}
+		const farm = useGameStore.getState().activeFarm;
+		const hasTrain = farm?.has_train !== false;
+		this.train.setVisible(hasTrain);
 		this.train.reset(context.data?.trainArriving ?? false);
+		this.sign?.setVisible(
+			shouldShowFarmSign(hasTrain, useNpcStore.getState().status?.stage),
+		);
 		this.presence?.update(0);
 	}
 
@@ -202,17 +216,13 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		const step = this.frameClock.step();
 		const blocked = isInventoryBlockingInput() || isChatComposing();
 		clearStalePlacements(
-			selectedFarmItem(),
-			blocked,
-			this.placement,
-			this.fencePlacement,
-			this.sprinklerPlacement,
-			this.animalPlacement,
+			selectedFarmItem(), blocked, this.placement, this.fencePlacement, this.sprinklerPlacement, this.animalPlacement,
 		);
-		this.train.update(step);
-		this.player.graphics.visible =
-			this.train.isParked() && !this.riding.isMounted();
 		const farm = useGameStore.getState().activeFarm;
+		const hasTrain = farm?.has_train !== false;
+		this.train.setVisible(hasTrain);
+		this.train.update(step);
+		this.player.graphics.visible = this.train.isParked() && !this.riding.isMounted();
 		setFarmLandLevel(farm?.land_level ?? 0);
 		if ((farm?.land_level ?? 0) !== this.paintedLandLevel) {
 			this.paintedLandLevel = farm?.land_level ?? 0;
@@ -235,16 +245,9 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		}
 
 		moveFarmPlayer(
-			this.player,
-			this.camera,
-			engine,
-			this.riding,
-			this.inputManager.getMovementVector(),
-			step,
-			this.combo.moveSpeed,
-			farm?.land_level ?? 0,
-			this.hud.landBorderHint,
-			(pos) => this.hud.trackPlayer(pos),
+			this.player, this.camera, engine, this.riding,
+			this.inputManager.getMovementVector(), step, this.combo.moveSpeed,
+			farm?.land_level ?? 0, this.hud.landBorderHint, (pos) => this.hud.trackPlayer(pos),
 		);
 
 		updateFarmInteractions({
@@ -262,9 +265,12 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			farm,
 			npc: this.npc,
 			step,
+			npcStatus: useNpcStore.getState().status,
+			sign: this.sign,
 			onTalkToNpc: this.onTalkToNpc,
 			onOpenHouse: this.onOpenHouse,
 			onOpenBrewery: this.onOpenBrewery,
+			onUseSign: this.onOpenSignTravel,
 			report: (message) => this.hud.report(message),
 		});
 
@@ -281,6 +287,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 	/** Freezes the scene while the fishing overlay is open. */
 	setOverlayPaused(paused: boolean): void {
+		this.paused = paused;
 		this.fishing.setPaused(paused);
 		this.freeze(paused);
 	}
@@ -307,9 +314,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 	override onDeactivate(): void {
 		this.deactivated = true;
-		for (const p of [this.placement, this.fencePlacement, this.sprinklerPlacement, this.animalPlacement]) {
-			p.clear();
-		}
+		for (const p of [this.placement, this.fencePlacement, this.sprinklerPlacement, this.animalPlacement]) p.clear();
 		this.toolInput?.clear();
 		this.inputManager?.destroy();
 		this.travel.deactivate();
@@ -320,7 +325,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 	/** Mirrors the authoritative farm snapshot into the per-object layers. */
 	private syncFarmLayers(farm: ActiveFarm | null): void {
-		this.farmProps.set(farm?.prop_overrides ?? []);
+		this.farmProps.set(farm?.prop_overrides ?? [], farm?.has_train !== false);
 		this.fences.set(farm?.fences ?? [], farm?.gates ?? []);
 		this.sprinklers.set(farm?.sprinklers ?? []);
 		this.animals.set(farm, this.blocks);

@@ -109,6 +109,21 @@ describe("walking collisions", () => {
 		}
 	});
 
+	it("removes train collision when the player has not obtained the train", () => {
+		const atTrain = (box: WalkObstacle) =>
+			box.left <= 960 &&
+			box.right >= 960 &&
+			box.bottom >= 625 &&
+			box.top <= 625;
+		expect(farmWalkObstacles.some(atTrain)).toBe(true);
+		try {
+			setFarmPropObstacles(placedFarmProps([], false));
+			expect(farmWalkObstacles.some(atTrain)).toBe(false);
+		} finally {
+			setFarmPropObstacles(props);
+		}
+	});
+
 	it("leaves scene spawns clear and train prompts reachable", () => {
 		for (const [point, obstacles] of [
 			[FARM_PLAYER_SPAWN, farmWalkObstacles],
