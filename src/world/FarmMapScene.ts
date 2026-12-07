@@ -34,7 +34,7 @@ import {
 	moveFarmPlayer,
 } from "./farmSceneSetup";
 import { FarmTileSync } from "./farmSceneTiles";
-import { buildTerrain, paintFarmTerrain } from "./farmTerrain";
+import { addFarmBridge, buildTerrain, crossFarmBridgeIfReady, paintFarmTerrain } from "./farmTerrain";
 import { FarmToolInput } from "./farmToolInput";
 import { selectedFarmItem } from "./fenceActions";
 import { FenceLayer } from "./fenceRendering";
@@ -58,6 +58,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	private sheet!: ex.SpriteSheet;
 	private terrain!: ex.TileMap;
 	private tileSync!: FarmTileSync;
+	private travelingToMaze = false;
 	private readonly crops = new CropLayer(this);
 	private readonly sweepFx = new SweepFx(this);
 	private readonly combo = new ComboController();
@@ -129,6 +130,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.sheet = sheet;
 		this.terrain = tileMap;
 		this.add(this.terrain);
+		addFarmBridge(this);
 
 		this.tileSync = new FarmTileSync({
 			terrain: this.terrain,
@@ -197,6 +199,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		if (this.deactivated) this.inputManager = new InputManager();
 		this.deactivated = false;
 		this.paused = false;
+		this.travelingToMaze = false;
 		this.frameClock.reset();
 		this.travel.activate();
 		if (context.data?.spawn) {
@@ -206,18 +209,14 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		const hasTrain = farm?.has_train !== false;
 		this.train.setVisible(hasTrain);
 		this.train.reset(context.data?.trainArriving ?? false);
-		this.sign?.setVisible(
-			shouldShowFarmSign(hasTrain, useNpcStore.getState().status?.stage),
-		);
+		this.sign?.setVisible(shouldShowFarmSign(hasTrain, useNpcStore.getState().status?.stage));
 		this.presence?.update(0);
 	}
 
 	override onPreUpdate(engine: ex.Engine, _delta: number): void {
 		const step = this.frameClock.step();
 		const blocked = isInventoryBlockingInput() || isChatComposing();
-		clearStalePlacements(
-			selectedFarmItem(), blocked, this.placement, this.fencePlacement, this.sprinklerPlacement, this.animalPlacement,
-		);
+		clearStalePlacements(selectedFarmItem(), blocked, this.placement, this.fencePlacement, this.sprinklerPlacement, this.animalPlacement);
 		const farm = useGameStore.getState().activeFarm;
 		const hasTrain = farm?.has_train !== false;
 		this.train.setVisible(hasTrain);
@@ -249,6 +248,11 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			this.inputManager.getMovementVector(), step, this.combo.moveSpeed,
 			farm?.land_level ?? 0, this.hud.landBorderHint, (pos) => this.hud.trackPlayer(pos),
 		);
+
+		if (!this.travelingToMaze && crossFarmBridgeIfReady(this.player, this.inputManager, engine)) {
+			this.travelingToMaze = true;
+			return;
+		}
 
 		updateFarmInteractions({
 			owner: this.owner,

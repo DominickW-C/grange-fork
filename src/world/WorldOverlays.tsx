@@ -1,3 +1,4 @@
+import { MazeChestModal } from "./MazeChestModal";
 import { SleepVoteToast } from "./SleepVoteToast";
 import { WorldClock } from "./WorldClock";
 
@@ -7,6 +8,7 @@ export function WorldOverlays() {
 		<>
 			<WorldClock />
 			<SleepVoteToast />
+			<MazeChestModal />
 		</>
 	);
 }

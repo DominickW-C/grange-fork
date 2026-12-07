@@ -1,28 +1,9 @@
 import type { Channel } from "phoenix";
-import type {
-	ActiveFarm,
-	FarmAction,
-	FarmGateAction,
-	FarmPropAction,
-	NpcQuestStatus,
-	SleepVote,
-	SleepVoteResultPayload,
-} from "../../shared/types";
-import {
-	type Ack,
-	type CatalystAck,
-	type FarmAck,
-	type FarmActionAck,
-	type FarmSettings,
-	reasonOf,
-	socket,
-} from "../socket";
+import type { ActiveFarm, FarmAction, FarmGateAction, FarmPropAction, NpcQuestStatus, SleepVote, SleepVoteResultPayload } from "../../shared/types";
+import { type Ack, type CatalystAck, type FarmAck, type FarmActionAck, type FarmSettings, reasonOf, socket } from "../socket";
 import { useGameStore } from "../store";
 import { useNotificationStore } from "../notifications/notificationStore";
-import {
-	type CatalystAppliedPayload,
-	catalystAppliedNotice,
-} from "./catalystMessages";
+import { type CatalystAppliedPayload, catalystAppliedNotice } from "./catalystMessages";
 import { attachFarmPresence, resetFarmPresence } from "./farmPresence";
 import { bindFarmChat, unbindFarmChat } from "../chat/chatClient";
 import { useNpcStore } from "./npcStore";
@@ -303,9 +284,10 @@ export function farmChannelFor(owner: string): Channel | null {
 	return farmChannel && farmOwner === owner ? farmChannel : null;
 }
 
-/** Asks the visited farm to sleep, advancing a night when approved. */
-export function emitSleep(
+function pushDayPhaseSkip(
 	owner: string,
+	event: "sleep" | "skipToNight",
+	defaultError: string,
 	cb?: (res: Ack & { result?: string }) => void,
 ): void {
 	const channel = farmChannel;
@@ -313,18 +295,24 @@ export function emitSleep(
 		cb?.({ ok: false, error: "not visiting farm" });
 		return;
 	}
-
 	channel
-		.push("sleep", {})
-		.receive("ok", (payload: unknown) => {
-			const { result } = payload as { result?: string };
-			cb?.({ ok: true, result });
-		})
+		.push(event, {})
+		.receive("ok", (payload: unknown) =>
+			cb?.({ ok: true, result: (payload as { result?: string }).result }),
+		)
 		.receive("error", (payload: unknown) =>
-			cb?.({ ok: false, error: reasonOf(payload) ?? "Could not sleep" }),
+			cb?.({ ok: false, error: reasonOf(payload) ?? defaultError }),
 		)
 		.receive("timeout", () => cb?.({ ok: false, error: "Timed out" }));
 }
+
+/** Asks the visited farm to sleep, advancing a night when approved. */
+export const emitSleep = (owner: string, cb?: (res: Ack & { result?: string }) => void) =>
+	pushDayPhaseSkip(owner, "sleep", "Could not sleep", cb);
+
+/** Fast-forwards daytime to nightfall on the visited farm. */
+export const emitSkipToNight = (owner: string, cb?: (res: Ack & { result?: string }) => void) =>
+	pushDayPhaseSkip(owner, "skipToNight", "Could not skip to night", cb);
 
 /** Casts this player's yes/no in an active farm sleep vote. */
 export function emitSleepVote(

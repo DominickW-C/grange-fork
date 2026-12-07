@@ -1,5 +1,7 @@
 import type * as ex from "excalibur";
+import { useGameStore } from "../store";
 import { withinBreweryReach } from "./breweryData";
+import { isNearFarmBridge } from "./farmTerrain";
 import type { InputManager } from "./InputManager";
 import { FARM_HOUSE_REACH, isNearFarmTrain } from "./mapData";
 import type { TrainController } from "./train";
@@ -89,12 +91,20 @@ export class FarmTravel {
 		const nearTrain = isNearFarmTrain(player.pos.x, player.pos.y);
 		const night = nearTrain && this.isNight();
 		const canBoard = nearTrain && train.canBoard() && !night;
+		const nearBridge = isNearFarmBridge(player.pos);
+		const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
+		const bridgeNeedsTrain = nearBridge && !hasTrain;
+		const bridgeClosed = nearBridge && hasTrain && !this.isNight();
 		this.setPrompt(
 			night
 				? "The Hub World Market is closed at night."
 				: canBoard
 					? "Press E to board the train"
-					: null,
+					: bridgeNeedsTrain
+						? "Unlock the train first before entering the corn maze."
+						: bridgeClosed
+							? "The corn maze is only open at night."
+							: null,
 		);
 		if (!canBoard) return;
 		if (!input.consumePress("KeyE")) return;
