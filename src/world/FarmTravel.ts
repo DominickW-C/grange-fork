@@ -154,6 +154,16 @@ export class FarmTravel {
 			this.setPrompt(leadPrompt);
 			return;
 		}
+		const nearBridge = isNearFarmBridge(player.pos);
+		const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
+		if (nearBridge && !hasTrain) {
+			this.setPrompt("Unlock the train first before entering the corn maze.");
+			return;
+		}
+		if (nearBridge && hasTrain && !this.isNight()) {
+			this.setPrompt("The corn maze is only open at night.");
+			return;
+		}
 		this.setPrompt(null);
 	}
 

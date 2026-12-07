@@ -29,6 +29,7 @@ export function WorldOverlays({
 					onClose={sign.close}
 				/>
 			)}
+			<MazeChestModal />
 		</>
 	);
 }

@@ -293,6 +293,18 @@ defmodule GrangeWeb.FarmChannel do
   def handle_in("skipToNight", _payload, socket), do: FarmChannelSocial.skip_to_night(socket)
 
   @impl true
+  def handle_in("skipToNight", _payload, socket) do
+    with_user(socket, fn _owner, _username ->
+      if Grange.DayNight.phase(Grange.WorldClock.snapshot().cycle_time_ms) == :day do
+        Grange.WorldClock.skip_to_night()
+        {:reply, {:ok, %{result: :skipped}}, socket}
+      else
+        {:reply, {:error, %{error: "it is already night"}}, socket}
+      end
+    end)
+  end
+
+  @impl true
   def handle_in("sleepVote", %{"decision" => decision}, socket)
       when decision in ["accept", "decline"],
       do: FarmChannelSocial.sleep_vote(socket, decision)
