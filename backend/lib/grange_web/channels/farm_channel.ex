@@ -27,6 +27,7 @@ defmodule GrangeWeb.FarmChannel do
     FarmPresence,
     FarmProps,
     FarmStore,
+    Inventory,
     NpcQuest,
     SleepVotes,
     WorldPosition

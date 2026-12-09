@@ -19,6 +19,7 @@ defmodule Grange.FarmRecord do
     field(:animals, :map, default: %{})
     field(:land_level, :integer, default: 0)
     field(:is_public, :boolean, default: false)
+    field(:sign_text, :string, default: "")
     field(:visitor_edit, :boolean, default: false)
     field(:greenhouse, :map, default: %{})
     field(:has_train, :boolean, default: false)
@@ -38,6 +39,7 @@ defmodule Grange.FarmRecord do
           greenhouse: map(),
           land_level: non_neg_integer(),
           is_public: boolean(),
+          sign_text: String.t(),
           visitor_edit: boolean(),
           has_train: boolean(),
           tiles: [Grange.Tile.t()] | Ecto.Association.NotLoaded.t(),

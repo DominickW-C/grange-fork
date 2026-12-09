@@ -80,9 +80,6 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	private readonly barn: FarmBarn;
 	private readonly greenhouse: FarmGreenhouse;
 	private readonly fishing: FarmFishing;
-	private readonly onOpenHouse: () => void;
-	private readonly onTalkToNpc: () => void;
-	private readonly onOpenBrewery: () => void;
 	private npc?: FarmNpc;
 	private train!: TrainController;
 	private sign!: StorylineSign;
@@ -97,17 +94,17 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		onPromptChange: (prompt: string | null) => void,
 		onAreaChange: (area: WorldArea) => void,
 		onFish: () => void,
-		onOpenHouse: () => void,
-		onTalkToNpc: () => void,
-		onOpenBrewery: () => void,
+		private readonly onOpenHouse: () => void,
+		private readonly onTalkToNpc: () => void,
+		private readonly onOpenBrewery: () => void,
+		private readonly onOpenSign: () => void,
 		onOpenTravel: () => void,
 		private readonly onOpenSignTravel?: () => void,
 	) {
 		super();
-		this.onOpenHouse = onOpenHouse;
-		this.onTalkToNpc = onTalkToNpc;
-		this.onOpenBrewery = onOpenBrewery;
-		this.fishing = new FarmFishing(isOwner, onFish, (p) => onPromptChange(p));
+		this.fishing = new FarmFishing(isOwner, onFish, (prompt) =>
+			onPromptChange(prompt),
+		);
 		this.travel = new FarmTravel(
 			(p) => this.fishing.setTravelPrompt(p),
 			onAreaChange,
@@ -137,8 +134,6 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 		// Populate saved farm props and their collision/tool footprints.
 		const farm = useGameStore.getState().activeFarm;
-		const hasTrain = farm?.has_train !== false;
-		this.farmProps.set(farm?.prop_overrides ?? [], hasTrain);
 		setFarmLandLevel(farm?.land_level ?? 0);
 		this.syncFarmLayers(farm);
 
@@ -270,6 +265,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			onTalkToNpc: this.onTalkToNpc,
 			onOpenHouse: this.onOpenHouse,
 			onOpenBrewery: this.onOpenBrewery,
+			onOpenSign: this.onOpenSign,
 			onUseSign: this.onOpenSignTravel,
 			report: (message) => this.hud.report(message),
 		});
@@ -325,7 +321,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 	/** Mirrors the authoritative farm snapshot into the per-object layers. */
 	private syncFarmLayers(farm: ActiveFarm | null): void {
-		this.farmProps.set(farm?.prop_overrides ?? [], farm?.has_train !== false);
+		this.farmProps.set(farm?.prop_overrides ?? [], farm?.has_train !== false, farm?.sign_text ?? "");
 		this.fences.set(farm?.fences ?? [], farm?.gates ?? []);
 		this.sprinklers.set(farm?.sprinklers ?? []);
 		this.animals.set(farm, this.blocks);

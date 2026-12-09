@@ -21,6 +21,7 @@ import type { FarmMapScene } from "./FarmMapScene";
 import { FarmStatusHud } from "./FarmStatusHud";
 import type { FarmHudSnapshot } from "./farmHud";
 import "./farmMap.css";
+import { useFarmSign } from "./FarmSign";
 import { useFarmPeers } from "./useFarmPeers";
 import { LightingOverlay } from "./LightingOverlay";
 import type { LivestockMarketScene } from "./LivestockMarketScene";
@@ -44,6 +45,7 @@ import { useWelcomeNotice } from "./useWelcomeNotice";
 import { useWorldEngine } from "./useWorldEngine";
 import { FarmCanvas } from "./FarmLoading";
 import { useWorldTravel } from "./useWorldTravel";
+import { useWorldTelemetry } from "./worldTelemetry";
 import type { WorldArea } from "./WalkingScene";
 import { WorldOverlays } from "./WorldOverlays";
 
@@ -125,6 +127,7 @@ export default function FarmMap() {
 	const [fishingOpen, setFishingOpen] = useState(false);
 	const [engineReady, setEngineReady] = useState(false);
 	const [engineError, setEngineError] = useState(false);
+	const sign = useFarmSign(sceneRef, target);
 	const { houseOpen, openHouseMenu, closeHouseMenu } = useHouseMenu(sceneRef);
 	const {
 		status: npcStatus,
@@ -139,6 +142,8 @@ export default function FarmMap() {
 		sell: sellToNpc,
 		buySeeds: buyNpcSeeds,
 	} = useNpcTrade(sceneRef, target, isOwner);
+	const npcStage = npcStatus?.stage ?? "none";
+	const telemetry = useWorldTelemetry({ hubPeers, farmPeers, npcStage, farm });
 	const { openFarmTravelMenu, openMarketplaceTravelMenu } = useWorldTravel({
 		target,
 		username,
@@ -182,6 +187,7 @@ export default function FarmMap() {
 		setCasinoOverlay: overlays.setCasinoOverlay,
 		setFishingOpen,
 		openHouseMenu,
+		openSign: sign.open,
 		openNpcTrade: openNpc,
 		openBrewery: brewery.openBrewery,
 		openFarmTravelMenu,
@@ -229,14 +235,14 @@ export default function FarmMap() {
 			data-world-ready={worldReady ? "true" : "false"}
 			data-player-x={Math.round(hud.player.x)}
 			data-player-y={Math.round(hud.player.y)}
-			data-hub-peers={hubPeers.join(",")}
-			data-farm-peers={farmPeers.join(",")}
-			data-npc-stage={npcStatus?.stage ?? "none"}
-			data-sprinklers={(farm?.sprinklers ?? [])
-				.map((s) => `${s.x},${s.y}`)
-				.join(";")}
+			{...telemetry.attrs}
 		>
-			<FarmCanvas canvasRef={canvasRef} area={area} ready={worldReady} failed={engineError} />
+			<FarmCanvas
+				canvasRef={canvasRef}
+				area={area}
+				ready={worldReady}
+				failed={engineError}
+			/>
 			<LightingOverlay
 				engine={gameEngine}
 				area={area}
@@ -262,7 +268,7 @@ export default function FarmMap() {
 			)}
 			<ComboCounter />
 			<InventoryPanel />
-			<WorldOverlays />
+			<WorldOverlays farm={farm} sign={sign} isOwner={isOwner} />
 			{paused && <PauseMenu />}
 			<FarmMapOverlays
 				market={market}
