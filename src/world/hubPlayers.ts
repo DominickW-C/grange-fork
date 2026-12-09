@@ -1,7 +1,9 @@
 import * as ex from "excalibur";
 import type { HubPeer } from "../../shared/types";
 import { depthForY } from "./depth";
+import { getActiveEmote } from "./emoteClient";
 import { addFarmerGraphics, updateFarmerGraphics } from "./farmerSprite";
+import { playFarmerEmote } from "./farmerEmotes";
 import {
 	BONK_DURATION_MS,
 	bonkPose,
@@ -27,6 +29,7 @@ interface RemoteAvatar {
 	/** Eased position without the bonk knockback applied. */
 	base: { x: number; y: number };
 	bonk: { elapsed: number; direction: number } | null;
+	lastEmoteAt: number;
 }
 
 /** A remote farmer under the pointer that can be bonked. */
@@ -90,6 +93,12 @@ export class HubPlayers {
 
 		for (const [name, remote] of this.remotes) {
 			const actor = remote.actor;
+			const emote = getActiveEmote(name);
+			if (emote && emote.at > remote.lastEmoteAt) {
+				remote.lastEmoteAt = emote.at;
+				playFarmerEmote(actor, emote.id);
+			}
+
 			const before = remote.base;
 			const next = shouldSnap(before, remote.target)
 				? remote.target
@@ -161,7 +170,15 @@ export class HubPlayers {
 		this.placeMic(mic, actor.pos, actor.z, false);
 
 		const base = { x: peer.x, y: peer.y };
-		return { actor, label, mic, target: { ...base }, base, bonk: null };
+		return {
+			actor,
+			label,
+			mic,
+			target: { ...base },
+			base,
+			bonk: null,
+			lastEmoteAt: 0,
+		};
 	}
 
 	private placeLabel(label: ex.Actor, pos: ex.Vector, z: number): void {
