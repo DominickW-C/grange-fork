@@ -1,4 +1,5 @@
 import { CROPS, type CropId } from "../../shared/crops";
+import type { TrainUpgradeId } from "../../shared/train";
 import { ITEMS, type ItemId } from "../inventory/items";
 import {
 	FISH,
@@ -8,11 +9,12 @@ import {
 	ROD_ORDER,
 	type RodId,
 } from "./fishingData";
+import { TRAIN_MARKET_ITEMS } from "./trainDepotData";
 
 import { livestockProductIds, livestockProducts, type LivestockProductId } from "./livestockProducts";
 
 /** The market stalls placed in the marketplace. */
-export type MarketId = "seed" | "produce" | "hardware" | "butcher";
+export type MarketId = "seed" | "produce" | "hardware" | "train-depot" | "butcher";
 
 /** A buy/sell tab shown inside a market window. */
 export type MarketCategoryId =
@@ -54,7 +56,8 @@ export type MarketItemId =
 	| "nails"
 	| LivestockProductId
 	| FishId
-	| RodId;
+	| RodId
+	| TrainUpgradeId;
 
 export interface MarketItem {
 	id: MarketItemId;
@@ -161,24 +164,15 @@ export const MARKET_ITEMS = {
 	midas_wheat: produceItem("midas_wheat", "midas_wheat", "🌟"),
 	frost_lettuce: produceItem("frost_lettuce", "frost_lettuce", "❄️"),
 	sunburst_tomato: produceItem("sunburst_tomato", "sunburst_tomato", "☀️"),
-	sprinkler: toolItem(
-		"sprinkler",
-		"💧",
-		75,
-		"Waters the four tiles around it.",
-	),
+	sprinkler: toolItem("sprinkler", "💧", 75, "Waters the four tiles around it."),
 	hoe: toolItem("hoe", "⛏️", 50, "Till soil for planting."),
 	"watering-can": toolItem("watering-can", "🚿", 60, "Water planted crops."),
 	scythe: toolItem("scythe", "🌾", 80, "Harvest sturdy crops."),
 	shovel: toolItem("shovel", "🧹", 40, "Dig up fences and objects."),
 	fence: toolItem("fence", "🪵", 5, "Click grass to place a fence post."),
 	gate: toolItem("gate", "🚪", 25, "Click grass to place a gate."),
-	"wood-plank": toolItem(
-		"wood-plank",
-		"🪵",
-		20,
-		"Sawn timber for building projects.",
-	),
+	...TRAIN_MARKET_ITEMS,
+	"wood-plank": toolItem("wood-plank", "🪵", 20, "Sawn timber for building projects."),
 	stone: toolItem("stone", "🪨", 15, "Rough stone for foundations."),
 	nails: toolItem("nails", "🔨", 5, "Iron nails for timber work."),
 	...Object.fromEntries(FISH_ORDER.map((id) => [id, fishItem(id)])),
@@ -220,8 +214,8 @@ export const MARKET_CATEGORIES: Record<MarketCategoryId, MarketCategory> = {
 	train: {
 		id: "train",
 		label: "Train",
-		description: "Buy train carts and upgrades.",
-		items: [],
+		description: "Upgrade your engine and cargo carts.",
+		items: ["train-engine", "train-cart", "train-cart-upgrade"],
 		slots: 6,
 	},
 	sell: {
@@ -300,7 +294,7 @@ export const MARKETS: Record<Exclude<MarketId, "butcher">, MarketDefinition> = {
 	produce: {
 		id: "produce",
 		title: "Produce Market",
-		categories: ["sell", "animal-products", "fish", "rods", "tools", "train"],
+		categories: ["sell", "animal-products", "fish", "rods", "tools"],
 		defaultCategory: "sell",
 	},
 	hardware: {
@@ -308,6 +302,12 @@ export const MARKETS: Record<Exclude<MarketId, "butcher">, MarketDefinition> = {
 		title: "Hardware Store",
 		categories: ["materials", "equipment", "build", "supplies"],
 		defaultCategory: "materials",
+	},
+	"train-depot": {
+		id: "train-depot",
+		title: "Train Depot",
+		categories: ["train"],
+		defaultCategory: "train",
 	},
 };
 

@@ -21,7 +21,7 @@ import { subscribeEmotes } from "./emoteClient";
 import { EmoteWheel } from "./EmoteWheel";
 import type { FarmMapScene } from "./FarmMapScene";
 import { FarmStatusHud } from "./FarmStatusHud";
-import type { FarmHudSnapshot } from "./farmHud";
+import { type FarmHudSnapshot, INITIAL_FARM_HUD } from "./farmHud";
 import "./farmMap.css";
 import { useFarmSign } from "./FarmSign";
 import { useFarmPeers } from "./useFarmPeers";
@@ -74,16 +74,13 @@ export default function FarmMap() {
 	const setPaused = usePauseStore((s) => s.setPaused);
 	const { owner } = useParams<{ owner?: string }>();
 	const navigate = useNavigate();
-	const [hud, setHud] = useState<FarmHudSnapshot>({
-		tomatoes: 0,
-		message: "Hoe: click or drag on grass to till.",
-		hovered: null,
-		player: { x: 0, y: 0 },
-	});
+	const [hud, setHud] = useState<FarmHudSnapshot>(INITIAL_FARM_HUD);
 
 	const target = owner ?? username;
 	const isOwner = target === username;
 	const [area, setArea] = useState<WorldArea>("Farm");
+	// Hubs report their own player position; the farm uses the HUD snapshot.
+	const [playerPos, setPlayerPos] = useState({ x: 0, y: 0 });
 	useChatRoom(area);
 	useFarmVisit(target, area, navigate);
 	const {
@@ -185,6 +182,7 @@ export default function FarmMap() {
 		setEngineError,
 		setMarket,
 		setMarketMessage,
+		setPlayerPos,
 		selectAnimal,
 		setLivestockMessage,
 		setBankDesk: overlays.setBankDesk,
@@ -237,8 +235,8 @@ export default function FarmMap() {
 		<main
 			className="farm-map-page"
 			data-world-ready={worldReady ? "true" : "false"}
-			data-player-x={Math.round(hud.player.x)}
-			data-player-y={Math.round(hud.player.y)}
+			data-player-x={Math.round(area === "Farm" ? hud.player.x : playerPos.x)}
+			data-player-y={Math.round(area === "Farm" ? hud.player.y : playerPos.y)}
 			{...telemetry.attrs}
 			data-emotes={emotes.join(",")}
 		>

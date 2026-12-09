@@ -57,6 +57,7 @@ export {
 	walkToProduceMarket,
 	walkToRealtor,
 	walkToSeedMarket,
+	walkToTrainDepot,
 	walkUntilPrompt,
 } from "./support/nav";
 export {

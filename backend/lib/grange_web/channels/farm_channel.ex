@@ -27,6 +27,7 @@ defmodule GrangeWeb.FarmChannel do
     FarmPresence,
     FarmProps,
     FarmStore,
+    FarmTrain,
     NpcQuest,
     SleepVotes,
     WorldPosition
@@ -204,6 +205,11 @@ defmodule GrangeWeb.FarmChannel do
   end
 
   @impl true
+  def handle_in("trainAction", %{"action" => action}, socket) do
+    authorize_owner(socket, fn owner -> train_act(socket, owner, action) end)
+  end
+
+  @impl true
   def handle_in("updateSettings", payload, socket) when is_map(payload) do
     authorize_owner(socket, fn owner ->
       FarmChannelActions.update_settings(socket, owner, payload)
@@ -354,6 +360,15 @@ defmodule GrangeWeb.FarmChannel do
 
   defp npc_status(owner, username) when owner == username, do: NpcQuest.status(owner)
   defp npc_status(_owner, _username), do: nil
+
+  defp train_act(socket, owner, action) do
+    with {:ok, :ok} <- FarmTrain.action(owner, action),
+         {:ok, _farm} <- FarmStore.refresh(owner) do
+      {:reply, :ok, socket}
+    else
+      {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
+    end
+  end
 
   defp track(username, owner, x, y) do
     topic = "farm:" <> owner
