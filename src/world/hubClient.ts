@@ -1,6 +1,7 @@
 import type { Channel } from "phoenix";
 import type { HubArea, HubPeer } from "../../shared/types";
 import { socket } from "../socket";
+import { attachEmotes, detachEmotes } from "./emoteClient";
 import { PresencePeers } from "./presencePeers";
 import { enterVoiceRoom, exitVoiceRoom } from "./voice/voiceBridge";
 import { setVoiceListener } from "./voice/voiceListener";
@@ -51,6 +52,7 @@ export function joinHub(next: HubArea): void {
 			if (channel !== joinedChannel) return;
 			joined = true;
 			peers.attach(joinedChannel);
+			attachEmotes(joinedChannel, "hub");
 			enterVoiceRoom(`hub:${next}`, getHubPeers);
 			if (latest) send(latest.x, latest.y, true);
 		})
@@ -69,6 +71,7 @@ export function leaveHub(): void {
 	lastSent = null;
 	latest = null;
 	peers.detach();
+	detachEmotes("hub");
 	exitVoiceRoom();
 	leaving?.leave();
 }

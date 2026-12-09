@@ -17,12 +17,15 @@ import type { BankScene } from "./BankScene";
 import { BreweryPanel } from "./BreweryPanel";
 import type { CasinoScene } from "./CasinoScene";
 import { ComboCounter } from "./ComboCounter";
+import { subscribeEmotes } from "./emoteClient";
+import { EmoteWheel } from "./EmoteWheel";
 import type { FarmMapScene } from "./FarmMapScene";
 import { FarmStatusHud } from "./FarmStatusHud";
 import type { FarmHudSnapshot } from "./farmHud";
 import "./farmMap.css";
 import { useFarmSign } from "./FarmSign";
 import { useFarmPeers } from "./useFarmPeers";
+import { useLeaveWorldCleanup } from "./useLeaveWorldCleanup";
 import { LightingOverlay } from "./LightingOverlay";
 import type { LivestockMarketScene } from "./LivestockMarketScene";
 import type { MarketplaceScene } from "./MarketplaceScene";
@@ -125,6 +128,7 @@ export default function FarmMap() {
 		sceneRef.current?.setMenuPaused(false),
 	);
 	const [fishingOpen, setFishingOpen] = useState(false);
+	const [emotes, setEmotes] = useState<string[]>([]);
 	const [engineReady, setEngineReady] = useState(false);
 	const [engineError, setEngineError] = useState(false);
 	const sign = useFarmSign(sceneRef, target);
@@ -199,17 +203,17 @@ export default function FarmMap() {
 		onEngineChange: setGameEngine,
 	});
 
+	useEffect(() => subscribeEmotes(setEmotes), []);
+
 	useWelcomeNotice(target, isOwner, hud.message);
 
 	// Leaving the world closes any open overlay so re-entry starts fresh.
-	useEffect(() => {
-		return () => {
-			setPaused(false);
-			setInventoryOpen(false);
-			setFishingOpen(false);
-			closeHouseMenu();
-		};
-	}, [setPaused, setInventoryOpen, closeHouseMenu]);
+	useLeaveWorldCleanup({
+		setPaused,
+		setInventoryOpen,
+		setFishingOpen,
+		closeHouseMenu,
+	});
 
 	// The farm channel join is what sets `farm`; until it lands, an action would
 	// be dropped by emitFarmAction, so the world isn't interactive yet.
@@ -236,6 +240,7 @@ export default function FarmMap() {
 			data-player-x={Math.round(hud.player.x)}
 			data-player-y={Math.round(hud.player.y)}
 			{...telemetry.attrs}
+			data-emotes={emotes.join(",")}
 		>
 			<FarmCanvas
 				canvasRef={canvasRef}
@@ -309,6 +314,7 @@ export default function FarmMap() {
 				onCloseScriptedPoker={overlays.closeScriptedPoker}
 				onWinScriptedPoker={overlays.handleWinScriptedPoker}
 			/>
+			<EmoteWheel />
 		</main>
 	);
 }
