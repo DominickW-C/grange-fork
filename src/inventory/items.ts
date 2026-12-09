@@ -9,6 +9,12 @@ import { CATALYST_ITEMS, FISH_ITEMS, ROD_ITEMS } from "./specialItems";
 import { TROUGH_ITEM_DEFS, type TroughRelatedItemId } from "./troughItems";
 
 export type ItemId =
+	| "egg"
+	| "milk"
+	| "beef"
+	| "pork"
+	| "mutton"
+	| "chicken"
 	| "hoe"
 	| "watering-can"
 	| "scythe"
@@ -60,6 +66,18 @@ export interface ItemDef {
 
 export const ITEMS: Record<ItemId, ItemDef> = {
 	...MATERIAL_ITEM_DEFS,
+	chicken: { id: "chicken", name: "Chicken", kind: "material", maxStack: 99, icon: "/assets/items/chicken.webp", description: "Meat prepared by the butcher." },
+	beef: { id: "beef", name: "Beef", kind: "material", maxStack: 99, icon: "/assets/items/beef.webp", description: "Meat prepared by the butcher." },
+	mutton: { id: "mutton", name: "Mutton", kind: "material", maxStack: 99, icon: "/assets/items/mutton.webp", description: "Meat prepared by the butcher." },
+	pork: { id: "pork", name: "Pork", kind: "material", maxStack: 99, icon: "/assets/items/pork.webp", description: "Meat prepared by the butcher." },
+	egg: {
+		id: "egg", name: "Egg", kind: "material", maxStack: 99,
+		icon: "/assets/items/egg.webp", description: "A fresh egg collected from a hen.",
+	},
+	milk: {
+		id: "milk", name: "Milk", kind: "drink", maxStack: 99,
+		icon: "/assets/items/milk.webp", description: "A fresh bottle of milk collected from a cow.",
+	},
 	...BREW_ITEM_DEFS,
 	...ROD_ITEMS,
 	...FISH_ITEMS,
@@ -282,19 +300,17 @@ export function cropForSeedItem(itemId: ItemId | null | undefined): CropId | nul
 	return itemId ? (SEED_CROPS[itemId] ?? null) : null;
 }
 
+const FARM_TOOLS: Partial<Record<ItemId, FarmToolId>> = {
+	hoe: "hoe",
+	"watering-can": "bucket",
+	scythe: "scythe",
+};
+
 /**
  * Maps a held inventory item to the farm action it performs. Selecting the
  * matching hotbar slot makes the hotbar the single tool selector.
  */
 export function farmToolForItem(itemId: ItemId | null): FarmToolId | null {
-	switch (itemId) {
-		case "hoe":
-			return "hoe";
-		case "watering-can":
-			return "bucket";
-		case "scythe":
-			return "scythe";
-		default:
-			return itemId && cropForSeedItem(itemId) ? "seed" : null;
-	}
+	if (!itemId) return null;
+	return FARM_TOOLS[itemId] ?? (cropForSeedItem(itemId) ? "seed" : null);
 }

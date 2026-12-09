@@ -1,4 +1,5 @@
 import type * as ex from "excalibur";
+import { isEmoteWheelOpen } from "../emotes/emoteStore";
 import { catalystForItem } from "../../shared/crops";
 import { isChatComposing } from "../chat/chatStore";
 import { activateCatalyst } from "../inventory/catalystUse";
@@ -20,6 +21,7 @@ import type { FarmPropLayer } from "./farmPropLayer";
 import { withinInteractionRange } from "./interaction";
 import { actOnSprinkler, sprinklerNear } from "./sprinklerActions";
 import type { SprinklerPlacementPreview } from "./SprinklerPlacementPreview";
+import { clearEmote } from "./farmerEmoteState";
 import { isTroughItem, removeTrough, troughAt } from "./troughData";
 import type { TroughPlacementPreview } from "./TroughPlacementPreview";
 import {
@@ -71,6 +73,7 @@ export class FarmToolInput {
 		const pointers = engine.input.pointers;
 		pointers.primary.on("down", (evt) => {
 			if (this.disabled()) return;
+			clearEmote(this.host.player);
 			const item = selectedFarmItem();
 			if (item && catalystForItem(item)) {
 				activateCatalyst(item);
@@ -184,7 +187,10 @@ export class FarmToolInput {
 
 	private disabled(): boolean {
 		return (
-			this.host.isDeactivated() || isInventoryBlockingInput() || isChatComposing()
+			this.host.isDeactivated() ||
+			isInventoryBlockingInput() ||
+			isChatComposing() ||
+			isEmoteWheelOpen()
 		);
 	}
 

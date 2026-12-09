@@ -2,6 +2,7 @@ import type { TerrainKey } from "./mapData";
 import type { RenderedProp } from "./sceneRendering";
 
 export type MarketplacePropKey =
+	| "butcher"
 	| "seed-shop"
 	| "produce-stall"
 	| "game-hall"
@@ -23,6 +24,8 @@ export type MarketplacePropKey =
 
 export const MARKETPLACE_PLAYER_SPAWN = { x: 935, y: 620 } as const;
 export const MARKETPLACE_TRAIN_STOP = { x: 935, y: 655 } as const;
+/** The train depot desk, on the open platform east of the parked train. */
+export const MARKETPLACE_TRAIN_DEPOT = { x: 1150, y: 620 } as const;
 export const MARKETPLACE_CASINO_ENTRANCE = { x: 960, y: 340 } as const;
 export const MARKETPLACE_SEED_MARKET_ENTRANCE = { x: 190, y: 350 } as const;
 export const MARKETPLACE_PRODUCE_MARKET_ENTRANCE = { x: 575, y: 350 } as const;
@@ -74,7 +77,10 @@ export function marketplaceTerrainAt(column: number, row: number): TerrainKey {
 	return "grass";
 }
 
+export const BUTCHER_ENTRANCE = { x: 1660, y: 595 };
+
 export const marketplaceProps: RenderedProp<MarketplacePropKey>[] = [
+	{ asset: "butcher", x: 1620, y: 560, width: 205 },
 	{ asset: "seed-shop", x: 190, y: 300, width: 220 },
 	{ asset: "produce-stall", x: 575, y: 300, width: 245 },
 	{ asset: "game-hall", x: 960, y: 300, width: 220 },

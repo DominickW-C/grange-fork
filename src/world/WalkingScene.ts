@@ -25,6 +25,11 @@ import { updateWalkingPlayer } from "./playerMovement";
 import type { WalkObstacle } from "./walkCollisions";
 import { cameraAxis } from "./viewport";
 import { publishViewTransform } from "./viewTransform";
+import {
+	clearEmoteOnAction,
+	handleEmoteWheelInput,
+	registerLocalEmoteHandler,
+} from "./walkingEmotes";
 import { ensureSceneResources } from "./worldAssets";
 
 export type WorldArea =
@@ -80,6 +85,9 @@ interface WalkingSceneOptions {
 	hubArea?: HubArea | null;
 	onAreaChange: (area: WorldArea) => void;
 	onPromptChange: (prompt: string | null) => void;
+	/** Reports the local player's world position as it moves (throttled), so
+	 * the page can expose it to tests and tooling. */
+	onPlayerPosition?: (position: { x: number; y: number }) => void;
 	/** Right edge of the walkable world; omit for the default map width. */
 	worldWidth?: number;
 	/** Top edge and bottom edge of the walkable world. */
@@ -96,8 +104,11 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 	protected paused = false;
 	private isHubJoined = false;
 	private hubPlayers?: HubPlayers;
+	private clearLocalEmoteHandler?: () => void;
 	private bonkFx?: BonkFx;
 	private readonly playerSpeed = 160;
+	/** Last world position sent to `onPlayerPosition`, for move-throttling. */
+	private lastReportedPos: ex.Vector | null = null;
 	/** Wall-clock gameplay step; see `frameClock.ts`. */
 	protected readonly frameClock = new FrameClock();
 
@@ -153,8 +164,11 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		this.traveling = false;
 		this.paused = false;
 		this.frameClock.reset();
+		this.clearLocalEmoteHandler = registerLocalEmoteHandler(this.player);
 		this.options.onAreaChange(this.options.area);
 		this.setPrompt(null);
+		this.lastReportedPos = null;
+		this.reportPosition();
 		this.isHubJoined = false;
 		if (this.options.hubArea) {
 			const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
@@ -220,7 +234,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		this.updateHub(step);
 		this.bonkFx?.update(step);
 
-		if (!this.inputManager || this.paused) return;
+		if (!this.inputManager || this.paused || isInventoryBlockingInput()) return;
 		// Typing in chat freezes the walker without dropping the hub peers.
 		if (isChatComposing()) {
 			this.player.vel = ex.Vector.Zero;
@@ -229,6 +243,11 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		}
 		// Freeze the player while a travel animation (the train leaving) plays.
 		if (this.traveling) {
+			this.player.vel = ex.Vector.Zero;
+			updateFarmerGraphics(this.player, { x: 0, y: 0 });
+			return;
+		}
+		if (handleEmoteWheelInput(this.inputManager)) {
 			this.player.vel = ex.Vector.Zero;
 			updateFarmerGraphics(this.player, { x: 0, y: 0 });
 			return;
@@ -255,7 +274,9 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 				cameraAxis(this.player.pos.y, engine.halfDrawHeight, minY, worldHeight),
 			);
 		}
+		clearEmoteOnAction(this.inputManager, this.player);
 		updateFarmerGraphics(this.player, direction);
+		this.reportPosition();
 		if (this.options.hubArea) {
 			const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
 			if (hasTrain) {
@@ -282,6 +303,16 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		}
 	}
 
+	/** Reports the player's position when it has moved far enough to matter. */
+	private reportPosition(): void {
+		const report = this.options.onPlayerPosition;
+		if (!report) return;
+		const last = this.lastReportedPos;
+		if (last && last.distance(this.player.pos) < 12) return;
+		this.lastReportedPos = this.player.pos.clone();
+		report({ x: this.player.pos.x, y: this.player.pos.y });
+	}
+
 	/** Plays any pre-travel animation, then hands off to the destination scene. */
 	private async travelTo(
 		engine: ex.Engine,
@@ -306,6 +337,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 
 	override onDeactivate(): void {
 		this.player.vel = ex.Vector.Zero;
+		this.clearLocalEmoteHandler?.();
 		this.inputManager?.destroy();
 		this.inputManager = undefined;
 		this.setPrompt(null);

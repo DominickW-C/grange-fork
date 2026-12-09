@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isTrainUpgradeId, type TrainUpgradeId } from "../../shared/train";
 import type { ActiveFarm } from "../../shared/types";
 import { countItem, useInventoryStore } from "../inventory/inventoryStore";
 import type { ItemId } from "../inventory/items";
@@ -9,10 +10,12 @@ import { emitSellProduce } from "./barnSocket";
 import { economy } from "./EconomyManager";
 import { type FishId, isFishId, isRodId, RODS } from "./fishingData";
 import { useFishingStore } from "./fishingStore";
+import { purchaseHardwareItem, purchaseTrainUpgrade } from "./hardwareShop";
 import type { MarketItemControl } from "./MarketWindow";
 import { MARKET_ITEMS, type MarketId, type MarketItemId } from "./marketData";
 import { seedPurchaseCap } from "./seedPurchase";
 import { orderSeeds } from "./seedShop";
+import { trainUpgradeControl } from "./trainDepotControls";
 import { useEconomyBalance } from "./useEconomy";
 
 /** Market seed id -> the inventory item it grants. */
@@ -102,41 +105,19 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 	async function buyHardware(id: ItemId, quantity: number) {
 		// Materials are account-level, so they can be bought while visiting.
 		if ((!isOwner && !isMaterial(id)) || quantity < 1) return;
-		const item = MARKET_ITEMS[id as MarketItemId];
-		try {
-			const res = await fetch("/api/hardware/buy", {
-				method: "POST",
-				credentials: "same-origin",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ item: id, quantity }),
-			});
-			const data = (await res.json()) as {
-				ok: boolean;
-				error?: string;
-				balance?: number;
-				count?: number;
-			};
-			if (!res.ok || !data.ok || data.balance === undefined) {
-				setMarketMessage(data.error ?? "Purchase failed.");
-				return;
-			}
-			economy.setBalance(data.balance);
-			if (data.count !== undefined) {
-				useInventoryStore.getState().setItemCount(id, data.count);
-				const state = useGameStore.getState();
-				if (!isMaterial(id) && !isPlayerItem(id) && state.activeFarm) {
-					const field = HARDWARE_FARM_FIELD[id];
-					if (field) {
-						state.setActiveFarm({ ...state.activeFarm, [field]: data.count });
-					}
-				}
-			}
-			setMarketMessage(
-				`Bought ${quantity} ${item.name}${quantity > 1 ? "s" : ""} for $${item.price * quantity}.`,
-			);
-		} catch {
-			setMarketMessage("Could not reach the hardware store.");
-		}
+		const message = await purchaseHardwareItem(
+			id,
+			quantity,
+			isMaterial(id),
+			isPlayerItem(id),
+			HARDWARE_FARM_FIELD[id],
+		);
+		setMarketMessage(message);
+	}
+
+	async function buyTrain(id: TrainUpgradeId) {
+		if (!isOwner) return;
+		setMarketMessage(await purchaseTrainUpgrade(id));
 	}
 
 	function sellProduce(id: MarketItemId, quantity: number) {
@@ -147,7 +128,8 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 				setMarketMessage(res.error ?? "Sale failed.");
 				return;
 			}
-			economy.sell(item.price * quantity);
+			if (typeof res.balance === "number") economy.setBalance(res.balance);
+			else economy.sell(item.price * quantity);
 			setMarketMessage(
 				`Sold ${quantity} ${item.name} for $${item.price * quantity}.`,
 			);
@@ -257,6 +239,11 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 						},
 					];
 				}
+				if (isTrainUpgradeId(item.id)) {
+					const id = item.id;
+					const control = trainUpgradeControl(id, farm?.train, isOwner, balance);
+					return [item.id, { ...control, onAction: () => void buyTrain(id) }];
+				}
 				if (HARDWARE_MATERIALS.includes(item.id as ItemId)) {
 					const itemId = item.id as ItemId;
 					return [
@@ -285,7 +272,7 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 					},
 				];
 			}
-			const owned = farm?.barn?.[item.id] ?? 0;
+			const owned = (farm?.barn?.[item.id] ?? 0) + (farm?.livestock_goods?.[item.id] ?? 0);
 			return [
 				item.id,
 				{

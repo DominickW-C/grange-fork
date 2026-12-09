@@ -7,6 +7,7 @@ defmodule Grange.FarmAnimal do
     field(:species, :string)
     field(:x, :integer)
     field(:y, :integer)
+    field(:produce_at, :integer)
     field(:facing_right, :boolean, default: false)
     field(:feeding_trough_id, :integer)
     field(:water_trough_id, :integer)
