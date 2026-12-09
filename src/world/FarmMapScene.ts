@@ -32,7 +32,12 @@ import { clearStalePlacements, farmActionOnSpace } from "./farmSceneInput";
 import { updateFarmInteractions } from "./farmSceneInteractions";
 import { pauseFarmScene } from "./farmScenePause";
 import { FarmScenePresence } from "./farmScenePresence";
-import { createFarmPlayer, freezeFarmPlayer, moveFarmPlayer } from "./farmSceneSetup";
+import {
+	createFarmPlayer,
+	freezeFarmPlayer,
+	moveFarmPlayer,
+	syncFarmLayers,
+} from "./farmSceneSetup";
 import { FarmTileSync } from "./farmSceneTiles";
 import { buildTerrain } from "./farmTerrain";
 import { FarmToolInput } from "./farmToolInput";
@@ -316,10 +321,15 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 	/** Mirrors the authoritative farm snapshot into the per-object layers. */
 	private syncFarmLayers(farm: ActiveFarm | null): void {
-		this.farmProps.set(farm?.prop_overrides ?? [], farm?.has_train !== false, farm?.sign_text ?? "");
-		this.fences.set(farm?.fences ?? [], farm?.gates ?? []);
-		this.sprinklers.set(farm?.sprinklers ?? []);
-		this.animals.set(farm, this.blocks);
+		syncFarmLayers(
+			this.blocks,
+			this.farmProps,
+			this.fences,
+			this.sprinklers,
+			this.animals,
+			farm,
+			farm?.has_train !== false,
+		);
 	}
 
 	private performAction(column: number, row: number): void {
