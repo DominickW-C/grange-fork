@@ -73,6 +73,27 @@ export type BreweryAction =
 	| { kind: "remove" }
 	| { kind: "start" };
 
+export interface FarmTroughAnimal {
+	id: number;
+	species: "cow" | "hen" | "sheep" | "pig";
+}
+
+export interface FarmTrough {
+	id: number;
+	kind: "feeding" | "water";
+	x: number;
+	y: number;
+	stock: number;
+	empty_buckets: number;
+	connected_animals: FarmTroughAnimal[];
+}
+
+export interface RunawayNotice {
+	count: number;
+	species: string[];
+	at: number;
+}
+
 /** The full field and barn inventory for one farm. */
 export interface ActiveFarm {
 	owner: string;
@@ -105,6 +126,10 @@ export interface ActiveFarm {
 	gate_count: number;
 	sprinklers: FarmSprinkler[];
 	sprinkler_count: number;
+	troughs?: FarmTrough[];
+	feeding_trough_count?: number;
+	water_trough_count?: number;
+	runaway_notice?: RunawayNotice | null;
 	prop_overrides: Array<{
 		index: number;
 		asset: string;
@@ -205,7 +230,9 @@ export type FarmAction = {
 		| "place_animal"
 		| "remove_animal"
 		| "place_sprinkler"
-		| "remove_sprinkler";
+		| "remove_sprinkler"
+		| "place_trough"
+		| "remove_trough";
 	x: number;
 	y: number;
 	/** Seed crop to plant (kind === "plant"). */
@@ -214,6 +241,8 @@ export type FarmAction = {
 	animal?: "cow" | "hen" | "sheep" | "pig";
 	/** Stable target for picking up an animal while it is moving. */
 	animal_id?: number;
+	/** Trough kind when placing a trough (kind === "place_trough"). */
+	trough_kind?: "feeding" | "water";
 	/** Harvest tool in hand, so the server can enforce scythe-only crops. */
 	tool?: "hand" | "scythe";
 	/** Combo mutation multiplier carried on a harvest for the rare-seed roll. */

@@ -40,6 +40,10 @@ export type MarketItemId =
 	| "frost_lettuce"
 	| "sunburst_tomato"
 	| "sprinkler"
+	| "feeding-trough"
+	| "water-trough"
+	| "empty-bucket"
+	| "animal-feed"
 	| "hoe"
 	| "watering-can"
 	| "scythe"
@@ -154,12 +158,11 @@ export const MARKET_ITEMS = {
 	midas_wheat: produceItem("midas_wheat", "midas_wheat", "🌟"),
 	frost_lettuce: produceItem("frost_lettuce", "frost_lettuce", "❄️"),
 	sunburst_tomato: produceItem("sunburst_tomato", "sunburst_tomato", "☀️"),
-	sprinkler: toolItem(
-		"sprinkler",
-		"💧",
-		75,
-		"Waters the four tiles around it.",
-	),
+	sprinkler: toolItem("sprinkler", "💧", 75, "Waters the four tiles around it."),
+	"feeding-trough": toolItem("feeding-trough", "🌾", 35, "Feeds up to 3 animals per day."),
+	"water-trough": toolItem("water-trough", "🪣", 35, "Waters up to 3 animals per day."),
+	"empty-bucket": toolItem("empty-bucket", "🪣", 15, "Fill at the river, then add to a water trough."),
+	"animal-feed": toolItem("animal-feed", "🌾", 10, "Add to a feeding trough for your animals."),
 	hoe: toolItem("hoe", "⛏️", 50, "Till soil for planting."),
 	"watering-can": toolItem("watering-can", "🚿", 60, "Water planted crops."),
 	scythe: toolItem("scythe", "🌾", 80, "Harvest sturdy crops."),
@@ -248,8 +251,8 @@ export const MARKET_CATEGORIES: Record<MarketCategoryId, MarketCategory> = {
 	supplies: {
 		id: "supplies",
 		label: "Automation",
-		description: "Buy equipment to automate your fields.",
-		items: ["sprinkler"],
+		description: "Buy equipment to automate your fields and care for animals.",
+		items: ["sprinkler", "feeding-trough", "water-trough", "empty-bucket", "animal-feed"],
 		slots: 8,
 	},
 	equipment: {

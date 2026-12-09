@@ -14,6 +14,7 @@ defmodule Grange.ItemCatalog do
     blizzard-vial gilded-dust sun-shard
     fence gate farmhouse barn well bench sign barrel crate oak-tree pine-tree apple-tree
     daisies marigolds blue-flowers sprinkler wood-plank stone nails
+    feeding-trough water-trough empty-bucket water-bucket animal-feed
     beer tomato_juice lettuce_juice
     cow hen sheep pig
     minnow bluegill carp catfish trout salmon golden-carp phishing loan-sharks-brother

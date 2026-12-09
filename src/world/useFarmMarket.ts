@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ActiveFarm } from "../../shared/types";
 import { countItem, useInventoryStore } from "../inventory/inventoryStore";
 import type { ItemId } from "../inventory/items";
 import { MATERIAL_ITEMS } from "../inventory/materialItems";
@@ -23,9 +24,25 @@ const SEED_ITEMS: Record<string, ItemId> = {
 
 /** Hardware tools are one-off purchases; the rest restock the farm's supply. */
 const HARDWARE_TOOLS: ItemId[] = ["hoe", "watering-can", "scythe", "shovel"];
-const HARDWARE_STOCK: ItemId[] = ["fence", "gate", "sprinkler"];
+const HARDWARE_STOCK: ItemId[] = [
+	"fence",
+	"gate",
+	"sprinkler",
+	"feeding-trough",
+	"water-trough",
+];
+const HARDWARE_PLAYER_ITEMS: ItemId[] = ["empty-bucket", "animal-feed"];
 const HARDWARE_MATERIALS: ItemId[] = [...MATERIAL_ITEMS];
 const isMaterial = (id: ItemId): boolean => HARDWARE_MATERIALS.includes(id);
+const isPlayerItem = (id: ItemId): boolean => HARDWARE_PLAYER_ITEMS.includes(id);
+
+const HARDWARE_FARM_FIELD: Partial<Record<ItemId, keyof ActiveFarm>> = {
+	fence: "fence_count",
+	gate: "gate_count",
+	sprinkler: "sprinkler_count",
+	"feeding-trough": "feeding_trough_count",
+	"water-trough": "water_trough_count",
+};
 
 /**
  * Market overlay state and controls for a farm visit. Seeds and produce follow
@@ -107,14 +124,11 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 			if (data.count !== undefined) {
 				useInventoryStore.getState().setItemCount(id, data.count);
 				const state = useGameStore.getState();
-				if (!isMaterial(id) && state.activeFarm) {
-					const field =
-						id === "fence"
-							? "fence_count"
-							: id === "gate"
-								? "gate_count"
-								: "sprinkler_count";
-					state.setActiveFarm({ ...state.activeFarm, [field]: data.count });
+				if (!isMaterial(id) && !isPlayerItem(id) && state.activeFarm) {
+					const field = HARDWARE_FARM_FIELD[id];
+					if (field) {
+						state.setActiveFarm({ ...state.activeFarm, [field]: data.count });
+					}
 				}
 			}
 			setMarketMessage(
@@ -215,18 +229,29 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 				}
 				if (HARDWARE_STOCK.includes(item.id as ItemId)) {
 					const itemId = item.id as ItemId;
+					const field = HARDWARE_FARM_FIELD[itemId];
 					const owned =
-						itemId === "fence"
-							? (farm?.fence_count ?? 0)
-							: itemId === "gate"
-								? (farm?.gate_count ?? 0)
-								: (farm?.sprinkler_count ?? 0);
+						field && farm ? ((farm[field] as number | undefined) ?? 0) : 0;
 					return [
 						item.id,
 						{
 							owned,
 							disabled: !isOwner || balance < item.price,
 							actionLabel: "Buy",
+							onAction: (quantity: number) =>
+								void buyHardware(itemId, quantity),
+						},
+					];
+				}
+				if (isPlayerItem(item.id as ItemId)) {
+					const itemId = item.id as ItemId;
+					return [
+						item.id,
+						{
+							owned: countItem(inventory, itemId),
+							disabled: !isOwner || balance < item.price,
+							actionLabel: "Buy",
+							maxQuantity: 99,
 							onAction: (quantity: number) =>
 								void buyHardware(itemId, quantity),
 						},

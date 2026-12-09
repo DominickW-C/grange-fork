@@ -48,6 +48,9 @@ import { SprinklerLayer } from "./sprinklerRendering";
 import { SweepFx } from "./sweepFx";
 import { shouldShowFarmSign, StorylineSign } from "./storylineSign";
 import { findTrainRest, TrainController } from "./train";
+import { TroughLayer } from "./TroughLayer";
+import { TroughPlacementPreview } from "./TroughPlacementPreview";
+import { emitFillBucket } from "./troughSocket";
 import type { SceneActivationData, WorldArea } from "./WalkingScene";
 
 export class FarmMapScene extends ex.Scene<SceneActivationData> {
@@ -70,6 +73,8 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	private readonly animals = new AnimalLayer(this, () => this.isOwner);
 	private readonly animalPlacement = new AnimalPlacementPreview(this);
 	private readonly sprinklerPlacement = new SprinklerPlacementPreview(this);
+	private readonly troughs = new TroughLayer(this, this.blocks);
+	private readonly troughPlacement = new TroughPlacementPreview(this);
 	private paintedLandLevel = -1;
 	private toolInput!: FarmToolInput;
 	private readonly hud = new FarmSceneHud((s) => this.onFarmUpdate?.(s));
@@ -98,20 +103,16 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		private readonly onOpenSign: () => void,
 		onOpenTravel: () => void,
 		private readonly onOpenSignTravel?: () => void,
+		private readonly onOpenTrough?: (troughId: number) => void,
 	) {
 		super();
-		this.fishing = new FarmFishing(isOwner, onFish, (prompt) =>
-			onPromptChange(prompt),
+		this.fishing = new FarmFishing(isOwner, onFish, (p) => onPromptChange(p), () =>
+			emitFillBucket(this.owner, (res) =>
+				this.hud.report(res.ok ? "Filled bucket with river water." : (res.error ?? "Could not fill bucket.")),
+			),
 		);
-		this.travel = new FarmTravel(
-			(p) => this.fishing.setTravelPrompt(p),
-			onAreaChange,
-			onOpenTravel,
-			isNightNow,
-		);
-		this.riding = new HorseRiding((prompt) =>
-			this.fishing.setRidePrompt(prompt),
-		);
+		this.travel = new FarmTravel((p) => this.fishing.setTravelPrompt(p), onAreaChange, onOpenTravel, isNightNow);
+		this.riding = new HorseRiding((prompt) => this.fishing.setRidePrompt(prompt));
 		this.barn = new FarmBarn(isOwner);
 	}
 
@@ -157,7 +158,9 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			fencePlacement: this.fencePlacement,
 			sprinklerPlacement: this.sprinklerPlacement,
 			animalPlacement: this.animalPlacement,
+			troughPlacement: this.troughPlacement,
 			animals: this.animals,
+			onOpenTrough: this.onOpenTrough,
 			canEdit: () => canEditFarm(useGameStore.getState().activeFarm, this.isOwner),
 			canRearrangeProps: () => canRearrangeProps(this.isOwner),
 			isDeactivated: () => this.deactivated,
@@ -209,7 +212,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		const step = this.frameClock.step();
 		const blocked = isInventoryBlockingInput() || isChatComposing();
 		clearStalePlacements(
-			selectedFarmItem(), blocked, this.placement, this.fencePlacement, this.sprinklerPlacement, this.animalPlacement,
+			selectedFarmItem(), blocked, this.placement, this.fencePlacement, this.sprinklerPlacement, this.animalPlacement, this.troughPlacement,
 		);
 		const farm = useGameStore.getState().activeFarm;
 		const hasTrain = farm?.has_train !== false;
@@ -307,7 +310,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 	override onDeactivate(): void {
 		this.deactivated = true;
-		for (const p of [this.placement, this.fencePlacement, this.sprinklerPlacement, this.animalPlacement]) p.clear();
+		for (const p of [this.placement, this.fencePlacement, this.sprinklerPlacement, this.animalPlacement, this.troughPlacement]) p.clear();
 		this.toolInput?.clear();
 		this.inputManager?.destroy();
 		this.travel.deactivate();
@@ -321,6 +324,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.farmProps.set(farm?.prop_overrides ?? [], farm?.has_train !== false, farm?.sign_text ?? "");
 		this.fences.set(farm?.fences ?? [], farm?.gates ?? []);
 		this.sprinklers.set(farm?.sprinklers ?? []);
+		this.troughs.sync(farm);
 		this.animals.set(farm, this.blocks);
 	}
 

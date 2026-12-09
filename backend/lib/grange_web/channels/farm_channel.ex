@@ -127,6 +127,24 @@ defmodule GrangeWeb.FarmChannel do
   def handle_in("useCatalyst", _payload, socket),
     do: {:reply, {:error, %{error: "invalid catalyst"}}, socket}
 
+  @impl true
+  def handle_in("fillBucket", _payload, socket) do
+    authorize_owner(socket, fn owner -> FarmChannelActions.fill_bucket(socket, owner) end)
+  end
+
+  @impl true
+  def handle_in("troughAction", %{"action" => action}, socket) when is_map(action) do
+    authorize_owner(socket, fn owner -> FarmChannelActions.trough_act(socket, owner, action) end)
+  end
+
+  def handle_in("troughAction", _payload, socket),
+    do: {:reply, {:error, %{error: "invalid trough action"}}, socket}
+
+  @impl true
+  def handle_in("dismissRunawayNotice", _payload, socket) do
+    authorize_owner(socket, fn owner -> FarmChannelActions.dismiss_runaway(socket, owner) end)
+  end
+
   # The farmhand's quest is owner-only: he stands on the owner's farm and
   # trades from the owner's barn and wallet.
   @impl true

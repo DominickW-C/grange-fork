@@ -6,6 +6,7 @@ import type { AnimalId } from "../world/livestockData";
 import { BREW_ITEM_DEFS, type BrewItemId } from "./brewItems";
 import { MATERIAL_ITEM_DEFS, type MaterialItemId } from "./materialItems";
 import { CATALYST_ITEMS, FISH_ITEMS, ROD_ITEMS } from "./specialItems";
+import { TROUGH_ITEM_DEFS, type TroughRelatedItemId } from "./troughItems";
 
 export type ItemId =
 	| "hoe"
@@ -28,6 +29,7 @@ export type ItemId =
 	| "gate"
 	| "shovel"
 	| "sprinkler"
+	| TroughRelatedItemId
 	| MaterialItemId
 	| BrewItemId
 	| AnimalId
@@ -62,6 +64,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 	...ROD_ITEMS,
 	...FISH_ITEMS,
 	...CATALYST_ITEMS,
+	...TROUGH_ITEM_DEFS,
 	hoe: {
 		id: "hoe",
 		name: "Hoe",
