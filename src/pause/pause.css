@@ -123,6 +123,16 @@
 	transform: none;
 }
 
+.pause-sleep-row {
+	display: flex;
+	gap: 0.45rem;
+}
+
+.pause-sleep-row .pause-button {
+	flex: 1;
+	font-size: 0.8rem;
+}
+
 .pause-note {
 	margin: 0;
 	text-align: center;

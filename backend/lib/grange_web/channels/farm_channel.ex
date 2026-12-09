@@ -24,6 +24,7 @@ defmodule GrangeWeb.FarmChannel do
     Accounts,
     Chat,
     FarmAnimals,
+    FarmCycle,
     FarmPresence,
     FarmProps,
     FarmStore,
@@ -292,6 +293,18 @@ defmodule GrangeWeb.FarmChannel do
 
   def handle_in("sleepVote", _payload, socket),
     do: {:reply, {:error, %{error: "invalid vote"}}, socket}
+
+  @impl true
+  def handle_in("advanceCycle", _payload, socket) do
+    with_user(socket, fn owner, username ->
+      if owner == username do
+        FarmCycle.advance(owner)
+        {:reply, :ok, socket}
+      else
+        {:reply, {:error, %{error: "only the farm owner can advance a cycle"}}, socket}
+      end
+    end)
+  end
 
   # Farm chat is room-scoped, not subscription-scoped: a player whose presence
   # is paused (standing in town) keeps the channel for owner-only actions but

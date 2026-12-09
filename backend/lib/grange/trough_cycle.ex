@@ -41,13 +41,29 @@ defmodule Grange.TroughCycle do
   @doc "Advances all active troughs and unfed timers by one cycle (e.g. sleep skip)."
   @spec resolve_all(integer()) :: [String.t()]
   def resolve_all(now_ms \\ System.system_time(:millisecond)) do
-    from(t in FarmTrough, where: t.stock > 0)
+    resolve_scope(nil, now_ms)
+  end
+
+  @doc "Advances one owner's active troughs and unfed timers by one cycle."
+  @spec resolve_owner(String.t(), integer()) :: [String.t()]
+  def resolve_owner(owner, now_ms \\ System.system_time(:millisecond)) do
+    resolve_scope(owner, now_ms)
+  end
+
+  defp resolve_scope(owner, now_ms) do
+    troughs = from(t in FarmTrough, where: t.stock > 0)
+    troughs = if owner, do: where(troughs, [t], t.owner == ^owner), else: troughs
+
+    troughs
     |> Repo.all()
     |> Enum.each(fn t ->
       t |> Ecto.Changeset.change(next_cycle_at: now_ms) |> Repo.update!()
     end)
 
-    from(a in FarmAnimal, where: not is_nil(a.unfed_since))
+    animals = from(a in FarmAnimal, where: not is_nil(a.unfed_since))
+    animals = if owner, do: where(animals, [a], a.owner == ^owner), else: animals
+
+    animals
     |> Repo.all()
     |> Enum.each(fn a ->
       shifted = a.unfed_since - DayNight.cycle_ms()
