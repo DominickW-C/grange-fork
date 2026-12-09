@@ -1,13 +1,34 @@
 import type { Channel } from "phoenix";
-import type { ActiveFarm, FarmAction, FarmGateAction, FarmPropAction, NpcQuestStatus, SleepVote, SleepVoteResultPayload } from "../../shared/types";
-import { type Ack, type CatalystAck, type FarmAck, type FarmActionAck, type FarmSettings, reasonOf, socket } from "../socket";
+import type {
+	ActiveFarm,
+	FarmGateAction,
+	FarmPropAction,
+	NpcQuestStatus,
+	SleepVote,
+	SleepVoteResultPayload,
+} from "../../shared/types";
+import {
+	type Ack,
+	type FarmAck,
+	type FarmSettings,
+	reasonOf,
+	socket,
+} from "../socket";
 import { useGameStore } from "../store";
 import { useNotificationStore } from "../notifications/notificationStore";
-import { type CatalystAppliedPayload, catalystAppliedNotice } from "./catalystMessages";
-import { attachFarmPresence, resetFarmPresence } from "./farmPresence";
+import {
+	type CatalystAppliedPayload,
+	catalystAppliedNotice,
+} from "./catalystMessages";
+import {
+	attachFarmPresence,
+	getFarmPeers,
+	resetFarmPresence,
+} from "./farmPresence";
 import { bindFarmChat, unbindFarmChat } from "../chat/chatClient";
+import { enterVoiceRoom } from "./voice/voiceBridge";
 import { useNpcStore } from "./npcStore";
-import { pushAnimalPosition, receiveAnimalInventory, receiveAnimalPosition } from "./animalPosition";
+import { pushAnimalPosition, receiveAnimalPosition } from "./animalPosition";
 
 let farmChannel: Channel | null = null;
 let farmOwner: string | null = null;
@@ -37,6 +58,7 @@ export function emitVisitFarm(
 			farmPresencePaused = false;
 			attachFarmPresence(farmChannel);
 			bindFarmChat(farmChannel, owner);
+			enterVoiceRoom(`farm:${owner}`, getFarmPeers);
 			farmChannel.push("resumePresence", {});
 		}
 		cb?.({ ok: true });
@@ -101,6 +123,7 @@ export function emitVisitFarm(
 			} else {
 				attachFarmPresence(channel);
 				bindFarmChat(channel, owner);
+				enterVoiceRoom(`farm:${owner}`, getFarmPeers);
 			}
 			cb?.({ ok: true, farm });
 		})
@@ -168,76 +191,22 @@ export function emitUpdateFarmSettings(
 }
 
 export function saveAnimalPosition(
-	id: number, from: { x: number; y: number }, to: { x: number; y: number },
+	id: number,
+	from: { x: number; y: number },
+	to: { x: number; y: number },
 	done: (saved: boolean) => void,
 ): void {
 	const channel = farmChannel;
 	if (!channel || farmPresencePaused) done(false);
-	else pushAnimalPosition(channel, id, from, to, () => farmChannel === channel, done);
-}
-
-export function emitFarmAction(
-	owner: string,
-	action: FarmAction,
-	cb?: (res: FarmActionAck) => void,
-): void {
-	const channel = farmChannel;
-	if (!channel || farmOwner !== owner) {
-		cb?.({ ok: false, error: "not visiting farm" });
-		return;
-	}
-
-	channel
-		.push("farmAction", { action })
-		.receive("ok", (payload: unknown) => {
-			const data = (payload ?? {}) as Pick<Partial<ActiveFarm>, "animals"> & { seeds?: Record<string, number> };
-			if (data.animals && farmChannel === channel && action.kind.endsWith("_animal"))
-				receiveAnimalInventory(owner, data.animals);
-			cb?.({ ok: true, ...data });
-		})
-		.receive("error", (payload: unknown) => {
-			const seeds = (payload as { seeds?: Record<string, number> } | null)
-				?.seeds;
-			cb?.({
-				ok: false,
-				error: reasonOf(payload) ?? "Invalid action",
-				seeds,
-			});
-		})
-		.receive("timeout", () => cb?.({ ok: false, error: "Timed out" }));
-}
-
-/** Owner-only: consumes a catalyst and queues its next-dawn transformation. */
-export function emitUseCatalyst(
-	owner: string,
-	item: string,
-	cb?: (res: CatalystAck) => void,
-): void {
-	const channel = farmChannel;
-	if (!channel || farmOwner !== owner) {
-		cb?.({ ok: false, error: "not visiting farm" });
-		return;
-	}
-
-	channel
-		.push("useCatalyst", { item })
-		.receive("ok", (payload: unknown) => {
-			const data = (payload ?? {}) as {
-				pending?: CatalystAck["pending"];
-				items?: Record<string, number>;
-			};
-			cb?.({ ok: true, ...data });
-		})
-		.receive("error", (payload: unknown) => {
-			const items = (payload as { items?: Record<string, number> } | null)
-				?.items;
-			cb?.({
-				ok: false,
-				error: reasonOf(payload) ?? "Could not use catalyst",
-				items,
-			});
-		})
-		.receive("timeout", () => cb?.({ ok: false, error: "Timed out" }));
+	else
+		pushAnimalPosition(
+			channel,
+			id,
+			from,
+			to,
+			() => farmChannel === channel,
+			done,
+		);
 }
 
 /** Open/close a gate. Unlike farm actions, visitors may call this. */

@@ -96,6 +96,7 @@ export interface ActiveFarm {
 	is_public: boolean;
 	/** Whether visitors may farm, build fences/gates, and move props. */
 	visitor_edit: boolean;
+	sign_text: string;
 	/** Whether this farm owns a train (unlocked via the introductory storyline). */
 	has_train?: boolean;
 	fences: Array<{ x: number; y: number }>;
@@ -222,4 +223,23 @@ export type FarmAction = {
 export interface ServerState {
 	players: Player[];
 	farms: FarmSummary[];
+}
+
+/** A per-tab participant in a WebRTC voice room. */
+export interface VoicePeer {
+	/** Server-generated per-tab id, distinct from the username. */
+	id: string;
+	name: string;
+}
+
+/** A WebRTC signaling payload relayed by the voice channel. */
+export type VoiceSignal =
+	| { type: "offer" | "answer"; sdp: string }
+	| { type: "ice"; candidate: RTCIceCandidateInit | null };
+
+/** A signal addressed to one voice peer; `from` is stamped by the server. */
+export interface VoiceSignalMessage {
+	from: string;
+	to: string;
+	signal: VoiceSignal;
 }

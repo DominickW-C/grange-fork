@@ -191,7 +191,7 @@ defmodule GrangeWeb.FarmChannelTest do
     FarmStore.action("Alice", %{"kind" => "plant", "x" => 1, "y" => 1})
     FarmStore.action("Alice", %{"kind" => "water", "x" => 1, "y" => 1})
     FarmStore.tick(System.system_time(:millisecond) + Farm.grow_ms() + 60_000)
-    FarmStore.action("Alice", %{"kind" => "harvest", "x" => 1, "y" => 1})
+    FarmStore.action("Alice", %{"kind" => "harvest", "x" => 1, "y" => 1, "tool" => "scythe"})
 
     {:ok, _reply, socket} = join_farm("Alice", "Alice")
 
@@ -332,6 +332,29 @@ defmodule GrangeWeb.FarmChannelTest do
 
     assert_reply(push(bob, "resumePresence", %{}), :ok)
     assert Map.has_key?(Presence.list("farm:Alice"), "Bob")
+  end
+
+  test "a read-only visitor can emote and it broadcasts" do
+    public_farm("Alice")
+    {:ok, _reply, _alice} = join_farm("Alice", "Alice")
+    {:ok, _reply, bob} = join_farm("Bob", "Alice")
+
+    ref = push(bob, "emote", %{"emote" => "wave"})
+    assert_reply(ref, :ok)
+    assert_broadcast("emote", %{name: "Bob", emote: "wave"})
+  end
+
+  test "an emote rejects unknown ids and throttles rapid repeats" do
+    public_farm("Alice")
+    {:ok, _reply, bob} = join_farm("Bob", "Alice")
+
+    ref = push(bob, "emote", %{"emote" => "mystery"})
+    assert_reply(ref, :error, %{error: "unknown emote"})
+
+    assert_reply(push(bob, "emote", %{"emote" => "wave"}), :ok)
+
+    ref = push(bob, "emote", %{"emote" => "cheer"})
+    assert_reply(ref, :error, %{error: "emote ignored"})
   end
 
   test "a signed-out socket cannot join" do
