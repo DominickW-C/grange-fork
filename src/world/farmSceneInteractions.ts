@@ -1,4 +1,9 @@
+import { freeSpaceFor } from "../inventory/inventorySpace";
+import { useInventoryStore } from "../inventory/inventoryStore";
+import { livestockProductAction } from "./livestockProductSocket";
 import type * as ex from "excalibur";
+import type { AnimalLayer } from "./AnimalLayer";
+import { animalProducts, livestockProducts } from "./livestockProducts";
 import type { ActiveFarm, NpcQuestStatus } from "../../shared/types";
 import type { FarmBarn } from "./FarmBarn";
 import type { FarmGreenhouse } from "./FarmGreenhouse";
@@ -29,6 +34,7 @@ export interface FarmInteractionArgs {
 	fishing: FarmFishing;
 	riding: HorseRiding;
 	farmProps: FarmPropLayer;
+	animals: AnimalLayer;
 	farm: ActiveFarm | null;
 	step: number;
 	npc?: FarmNpc;
@@ -70,6 +76,9 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 				? "Press E to edit the farm sign"
 				: "Press E to read the farm sign"
 			: null;
+	const animal = args.isOwner
+		? args.animals.nearbyReady(args.player.pos)
+		: undefined;
 	args.travel.update(
 		args.player,
 		args.input,
@@ -86,8 +95,19 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 		args.onOpenHouse,
 		brewery,
 		args.onOpenBrewery,
-		nearStorySign ? "Press E or Enter to read the travel sign" : farmSignPrompt,
-		nearStorySign ? args.onUseSign : args.onOpenSign,
+		nearStorySign
+			? "Press E or Enter to read the travel sign"
+			: (farmSignPrompt ??
+					(animal
+						? `Press E to ${animalProducts[animal.species].collect}`
+						: null)),
+		nearStorySign
+			? args.onUseSign
+			: farmSignPrompt
+				? args.onOpenSign
+				: animal
+					? () => collectAnimalProduct(args, animal)
+					: undefined,
 	);
 	if (gate && args.input.consumePress("KeyE")) {
 		toggleGate(args.owner, gate.gate, args.report);
@@ -96,4 +116,24 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 	args.greenhouse?.update(args.player, args.input, args.farmProps);
 	args.riding.update(args.player, args.input);
 	args.fishing.update(args.player.pos.y, args.input);
+}
+
+function collectAnimalProduct(
+	args: FarmInteractionArgs,
+	animal: NonNullable<ReturnType<AnimalLayer["nearbyReady"]>>,
+): void {
+	const carried =
+		animal.species === "hen" ? "egg" : animal.species === "cow" ? "milk" : null;
+	if (carried && freeSpaceFor(useInventoryStore.getState(), carried) < 1) {
+		args.report("Make room in your inventory first.");
+		return;
+	}
+	void livestockProductAction(args.owner, "collect", animal.id).then(
+		({ item, error }) =>
+			args.report(
+				item
+					? `${livestockProducts[item].name} added to your ${carried ? "inventory" : "barn"}.`
+					: (error ?? "Could not collect."),
+			),
+	);
 }

@@ -266,6 +266,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			step,
 			npcStatus: useNpcStore.getState().status,
 			sign: this.sign,
+			animals: this.animals,
 			onTalkToNpc: this.onTalkToNpc,
 			onOpenHouse: this.onOpenHouse,
 			onOpenBrewery: this.onOpenBrewery,
