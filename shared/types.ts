@@ -54,6 +54,35 @@ export interface FarmSprinkler {
 	y: number;
 }
 
+/** One cargo cart coupled behind the train's engine. */
+export interface TrainCart {
+	/** Stable coupling slot (1-based, left-to-right); cargo is keyed by it. */
+	index: number;
+	/** Cart tier, 1..3; a higher tier holds more distinct item stacks. */
+	tier: number;
+	/** How many distinct item stacks the cart can hold at once. */
+	capacity: number;
+	/** Item id -> count currently loaded into this cart. */
+	cargo: Record<string, number>;
+}
+
+/** The owner's train: engine upgrade level plus the coupled carts. */
+export interface TrainView {
+	/** Engine tier, 0..3. Higher tiers go faster and pull more carts. */
+	engine: number;
+	/** How many carts the current engine can pull. */
+	max_carts: number;
+	carts: TrainCart[];
+}
+
+/** A deposit into or withdrawal from one of the train's carts. */
+export interface TrainAction {
+	kind: "deposit" | "withdraw";
+	item: string;
+	count: number;
+	/** Withdraw only: the cart index to take the item from. */
+	cart?: number;
+}
 export type BreweryStatusKind = "idle" | "brewing";
 
 /** The owner's brewery batch state, sent with the farm view. */
@@ -81,12 +110,14 @@ export interface ActiveFarm {
 	tomatoes: number;
 	/** Produce held per produce item id (crop id), e.g. `{ tomato: 3 }`. */
 	barn: Record<string, number>;
+	livestock_goods?: Record<string, number>;
 	/** Livestock owned by this farm, keyed by animal species. */
 	animals: Record<string, number>;
 	/** Individual animals placed on the map; `animals` counts only carried ones. */
 	placed_animals?: Array<{
 		id: number;
 		facing_right?: boolean;
+		produce_at?: number | null;
 		species: "cow" | "hen" | "sheep" | "pig";
 		x: number;
 		y: number;
@@ -115,6 +146,8 @@ export interface ActiveFarm {
 	prop_inventory: Record<string, number>;
 	/** Items stored in the barn's storage container. */
 	storage: Record<string, number>;
+	/** The owner's train upgrades and cargo carts. */
+	train?: TrainView;
 	/** The owner's brewery batch state. */
 	brewery?: BreweryStatus | null;
 	/** The shared day/night clock snapshot, attached to every farm view. */

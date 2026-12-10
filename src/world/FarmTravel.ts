@@ -1,11 +1,19 @@
 import type * as ex from "excalibur";
+import { useInventoryStore } from "../inventory/inventoryStore";
 import { useGameStore } from "../store";
 import { withinBreweryReach } from "./breweryData";
 import { isNearFarmBridge } from "./farmTerrain";
 import type { InputManager } from "./InputManager";
-import { FARM_HOUSE_REACH, isNearFarmTrain } from "./mapData";
+import {
+	FARM_HOUSE_REACH,
+	isNearFarmTrain,
+	isNearFarmTrainCart,
+} from "./mapData";
 import type { TrainController } from "./train";
 import type { WorldArea } from "./WalkingScene";
+
+const BOARD_PROMPT = "Press E or Enter to board the train";
+const CARGO_HINT = " · C to load the train";
 
 interface ScenePosition {
 	x: number;
@@ -19,6 +27,7 @@ export class FarmTravel {
 		private readonly onPromptChange: (prompt: string | null) => void,
 		private readonly onAreaChange: (area: WorldArea) => void,
 		private readonly onOpenMenu: () => void,
+		private readonly isOwner: boolean,
 		private readonly isNight: () => boolean = () => false,
 	) {}
 
@@ -57,7 +66,7 @@ export class FarmTravel {
 		signPrompt: string | null = null,
 		onUseSign: (() => void) | null = null,
 	): void {
-		// A nearby gate owns the prompt and the E key while it is in range.
+		// A nearby gate or barn owns the prompt and the E key while in range.
 		if (gatePrompt) {
 			this.setPrompt(gatePrompt);
 			return;
@@ -89,27 +98,42 @@ export class FarmTravel {
 			return;
 		}
 		const nearTrain = isNearFarmTrain(player.pos.x, player.pos.y);
-		const night = nearTrain && this.isNight();
-		const canBoard = nearTrain && train.canBoard() && !night;
+		if (nearTrain && this.isNight()) {
+			this.setPrompt("The Hub World Market is closed at night.");
+			return;
+		}
+		// Boarding works anywhere on the train; at the cart end the owner can
+		// also press C to open the cargo window. Splitting the key keeps the
+		// walk-up-and-board flow unchanged while cargo stays reachable.
+		if (nearTrain && train.canBoard()) {
+			const atCarts =
+				this.isOwner && isNearFarmTrainCart(player.pos.x, player.pos.y);
+			this.setPrompt(atCarts ? BOARD_PROMPT + CARGO_HINT : BOARD_PROMPT);
+			if (input.consumePress("KeyE", "Enter")) {
+				this.setPrompt(null);
+				this.onOpenMenu();
+				return;
+			}
+			if (atCarts && input.consumePress("KeyC")) {
+				this.setPrompt(null);
+				useInventoryStore.getState().setTrainCargoOpen(true);
+				return;
+			}
+			return;
+		}
 		const nearBridge = isNearFarmBridge(player.pos);
-		const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
-		const bridgeNeedsTrain = nearBridge && !hasTrain;
-		const bridgeClosed = nearBridge && hasTrain && !this.isNight();
-		this.setPrompt(
-			night
-				? "The Hub World Market is closed at night."
-				: canBoard
-					? "Press E to board the train"
-					: bridgeNeedsTrain
-						? "Unlock the train first before entering the corn maze."
-						: bridgeClosed
-							? "The corn maze is only open at night."
-							: null,
-		);
-		if (!canBoard) return;
-		if (!input.consumePress("KeyE")) return;
+		if (nearBridge) {
+			const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
+			this.setPrompt(
+				!hasTrain
+					? "Unlock the train first before entering the corn maze."
+					: !this.isNight()
+						? "The corn maze is only open at night."
+						: null,
+			);
+			return;
+		}
 		this.setPrompt(null);
-		this.onOpenMenu();
 	}
 
 	deactivate(): void {

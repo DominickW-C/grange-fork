@@ -276,6 +276,7 @@ auth is the `_grange_key` cookie; the socket uses the token instead.
 | GET | `/api/auth/mailbox` | none | Dev/test only (`enable_test_routes`); returns the console mailer's last message for `?to=` |
 | POST | `/api/economy/transaction` | cookie | `{delta}` integer; clamped at zero |
 | POST | `/api/hardware/buy` | cookie | `{item, quantity}` → `{balance, item, count}`. Supplies update the farm count; materials update the account ledger |
+| POST | `/api/train/buy` | cookie | `{item}` (`train-engine`/`train-cart`/`train-cart-upgrade`) → `{balance, item}` |
 | POST | `/api/admin/item` | admin cookie | Temporary creative spawner: `{item, count}` → `{count, items}` |
 | GET | `/api/realtor` | cookie | `{ok, catalog, owned, materials, balance}` |
 | POST | `/api/realtor/build` | cookie | `{property}` → spends materials + coin and returns `{balance, materials, owned}` |
@@ -336,6 +337,7 @@ Client events:
 | `gateAction` | `{action: {kind: "toggle_gate", x, y}}` | any joined user | `:ok` | `{error: reason}` |
 | `farmPropAction` | `{action: {kind: "dig", index} \| {kind: "place", asset, x, y}}` | owner, or visitor while `visitor_edit`, or any admin | `:ok` | `{error: reason}` |
 | `barnAction` | `{action: {kind: "deposit" \| "withdraw", item, count}}` | farm owner only | `:ok` | `{error: reason}` |
+| `trainAction` | `{action: {kind: "deposit" \| "withdraw", item, count, cart?}}` | farm owner only | `:ok` | `{error: reason}` |
 | `breweryAction` | `{action: {kind: "insert", item} \| {kind: "remove"} \| {kind: "start"}}` | farm owner only | `{brewery, barn}` | `{error: reason}` |
 | `sellProduce` | `{item: cropId, count: integer}` | farm owner only | `:ok` | `{error: reason}` |
 | `npcIntroSeen` | `{}` | farm owner only | `{npc}` | `{error: reason}` |

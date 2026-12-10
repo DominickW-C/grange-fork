@@ -27,6 +27,7 @@ defmodule GrangeWeb.FarmChannel do
     FarmPresence,
     FarmProps,
     FarmStore,
+    FarmTrain,
     NpcQuest,
     SleepVotes,
     WorldPosition
@@ -117,6 +118,21 @@ defmodule GrangeWeb.FarmChannel do
   end
 
   @impl true
+  def handle_in("livestockProduct", %{"action" => action} = payload, socket)
+      when action in ["collect", "butcher"] do
+    authorize_owner(socket, fn owner ->
+      result =
+        if action == "collect",
+          do: Grange.LivestockProduction.collect(owner, payload["id"]),
+          else: Grange.LivestockProduction.butcher(owner, payload["species"])
+
+      case result do
+        {:ok, item} -> {:reply, {:ok, %{item: item}}, socket}
+        {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
+      end
+    end)
+  end
+
   def handle_in("sellProduce", %{"item" => item, "count" => count}, socket) do
     authorize_owner(socket, fn owner -> FarmChannelActions.sell(socket, owner, item, count) end)
   end
@@ -186,6 +202,11 @@ defmodule GrangeWeb.FarmChannel do
   @impl true
   def handle_in("barnAction", %{"action" => action}, socket) do
     authorize_owner(socket, fn owner -> FarmChannelActions.barn_act(socket, owner, action) end)
+  end
+
+  @impl true
+  def handle_in("trainAction", %{"action" => action}, socket) do
+    authorize_owner(socket, fn owner -> train_act(socket, owner, action) end)
   end
 
   @impl true
@@ -351,6 +372,15 @@ defmodule GrangeWeb.FarmChannel do
 
   defp npc_status(owner, username) when owner == username, do: NpcQuest.status(owner)
   defp npc_status(_owner, _username), do: nil
+
+  defp train_act(socket, owner, action) do
+    with {:ok, :ok} <- FarmTrain.action(owner, action),
+         {:ok, _farm} <- FarmStore.refresh(owner) do
+      {:reply, :ok, socket}
+    else
+      {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
+    end
+  end
 
   defp track(username, owner, x, y) do
     topic = "farm:" <> owner
