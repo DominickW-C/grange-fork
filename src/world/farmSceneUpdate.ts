@@ -1,5 +1,6 @@
 import type * as ex from "excalibur";
 import { isChatComposing } from "../chat/chatStore";
+import { playerSpeedMultiplier } from "../effects/playerEffects";
 import { isEmoteWheelOpen } from "../emotes/emoteStore";
 import { isInventoryBlockingInput } from "../inventory/inventoryStore";
 import { useGameStore } from "../store";
@@ -138,7 +139,7 @@ export function runFarmPreUpdate(
 		refs.riding,
 		state.inputManager.getMovementVector(),
 		step,
-		refs.combo.moveSpeed,
+		refs.combo.moveSpeed * playerSpeedMultiplier(),
 		farm?.land_level ?? 0,
 		refs.hud.landBorderHint,
 		(pos) => refs.hud.trackPlayer(pos),

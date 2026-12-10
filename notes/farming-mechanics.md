@@ -219,10 +219,45 @@ The value comes from `Application.get_env(:grange, :grow_ms, 10_000)`, so
 `backend/config/dev.exs` can shorten it:
 
 - `GRANGE_GROW_MS` is read once at boot; unset means the normal 10 seconds.
-- `playwright.config.ts` sets it to `500` in the e2e `webServer` env, so a spec
-  waits half a second instead of ten for a harvest.
+- `playwright.config.ts` sets it to `100` in the e2e `webServer` env, so a spec
+  waits a tenth of a second instead of ten for a harvest.
 - Production config never sets it, and neither does `MIX_ENV=test`, so ExUnit
   still drives the clock with explicit `FarmStore.tick/1` calls.
 
 Nothing else changes: the client never simulates growth, so the shortened clock
 is invisible outside the server's tile states.
+
+## 10. Brewery, Drinks & Potions
+
+The brewery (`Grange.Brewing`) loads one crop stack and brews **one item every
+30 seconds** (`brew_ms/0`; e2e sets `GRANGE_BREW_MS=100`). Input is taken from
+the barn, and each finished item returns to the barn, so `barnSync` can mirror
+it into the player inventory.
+
+| Crop | Output |
+| --- | --- |
+| Wheat | Beer |
+| Tomato | Tomato Juice |
+| Lettuce | Lettuce Juice |
+| Midas Wheat | Growth Potion |
+| Frost-Crisp Lettuce | Capital Gain Potion |
+| Sun-Burst Tomato | Speed Potion |
+
+Every finished item has a 2% chance to add a bonus Luck Potion. The stack keeps
+brewing until `input_count` reaches zero; taking the stack back returns the
+unbrewed crops.
+
+Potions are owner-only consumables (`Grange.Potions`) and never affect a
+visitor or another farm:
+
+- **Luck Potion** — permanent +1 luck. Luck adds to fishing, gives a 5% chance
+  per point of one extra harvested crop, and a 2% chance per point of a rare
+  seed for the crop family (capped at +60% / +30%).
+- **Growth Potion** — instantly sets every planted/watered crop on the owner's
+  farm to `ready`.
+- **Speed Potion** — permanent +5% walk speed, stacking to +20% (four potions).
+- **Capital Gain Potion** — instantly credits 10,000 Grangecoin.
+
+Bonuses live in `player_effects` (`Grange.PlayerEffects`) and are mirrored to
+`src/effects/playerEffects.ts`. Harvest luck is applied by
+`Grange.HarvestLuck`; speed multiplies walking in both the farm and hub scenes.
