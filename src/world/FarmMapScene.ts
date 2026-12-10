@@ -33,7 +33,12 @@ import { clearStalePlacements, farmActionOnSpace } from "./farmSceneInput";
 import { updateFarmInteractions } from "./farmSceneInteractions";
 import { pauseFarmScene } from "./farmScenePause";
 import { FarmScenePresence } from "./farmScenePresence";
-import { createFarmPlayer, freezeFarmPlayer, moveFarmPlayer } from "./farmSceneSetup";
+import {
+	createFarmPlayer,
+	freezeFarmPlayer,
+	moveFarmPlayer,
+	syncFarmLayers,
+} from "./farmSceneSetup";
 import { FarmTileSync } from "./farmSceneTiles";
 import { buildTerrain } from "./farmTerrain";
 import { FarmToolInput } from "./farmToolInput";
@@ -49,6 +54,7 @@ import { SprinklerLayer } from "./sprinklerRendering";
 import { SweepFx } from "./sweepFx";
 import { StorylineSign } from "./storylineSign";
 import { findTrainRest, TrainController } from "./train";
+import { farmTrainOptions } from "./trainOptions";
 import type { SceneActivationData, WorldArea } from "./WalkingScene";
 
 export class FarmMapScene extends ex.Scene<SceneActivationData> {
@@ -110,6 +116,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			(p) => this.fishing.setTravelPrompt(p),
 			onAreaChange,
 			onOpenTravel,
+			isOwner,
 			isNightNow,
 		);
 		this.riding = new HorseRiding((p) => this.fishing.setRidePrompt(p));
@@ -134,8 +141,9 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.syncFarmLayers(farm);
 		this.tileSync.syncLandLevel(farm);
 
-		// The train is animated separately from the static prop layer.
-		this.train = new TrainController(findTrainRest(props), this);
+		// The train is animated separately from the static prop layer. Its
+		// engine and cargo come from the farm snapshot, so upgrades show here.
+		this.train = new TrainController(findTrainRest(props), this, farmTrainOptions());
 		this.sign = new StorylineSign(this);
 
 		this.player = createFarmPlayer(this);
@@ -319,10 +327,15 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 	/** Mirrors the authoritative farm snapshot into the per-object layers. */
 	private syncFarmLayers(farm: ActiveFarm | null): void {
-		this.farmProps.set(farm?.prop_overrides ?? [], farm?.has_train !== false, farm?.sign_text ?? "");
-		this.fences.set(farm?.fences ?? [], farm?.gates ?? []);
-		this.sprinklers.set(farm?.sprinklers ?? []);
-		this.animals.set(farm, this.blocks);
+		syncFarmLayers(
+			this.blocks,
+			this.farmProps,
+			this.fences,
+			this.sprinklers,
+			this.animals,
+			farm,
+			farm?.has_train !== false,
+		);
 	}
 
 	private performAction(column: number, row: number): void {

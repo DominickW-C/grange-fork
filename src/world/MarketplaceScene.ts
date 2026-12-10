@@ -14,6 +14,7 @@ import {
 	MARKETPLACE_PRODUCE_MARKET_ENTRANCE,
 	MARKETPLACE_ROWS,
 	MARKETPLACE_SEED_MARKET_ENTRANCE,
+	MARKETPLACE_TRAIN_DEPOT,
 	MARKETPLACE_TRAIN_STOP,
 	MARKETPLACE_WIDTH,
 	BUTCHER_ENTRANCE,
@@ -25,6 +26,7 @@ import { TILE_SIZE } from "./mapData";
 import { marketplaceWalkObstacles } from "./sceneObstacles";
 import { addProps, addTerrain } from "./sceneRendering";
 import { findTrainRest, TrainController } from "./train";
+import { farmTrainOptions } from "./trainOptions";
 import {
 	MarketplaceWalt,
 	marketWaltPosition,
@@ -50,6 +52,7 @@ export class MarketplaceScene extends WalkingScene {
 		onAreaChange: (area: WorldArea) => void,
 		onOpenMarket: (market: MarketId) => void,
 		onOpenTravel: () => void,
+		onPlayerPosition: (position: { x: number; y: number }) => void,
 		onOpenRealtor: () => void,
 		private readonly onTalkToWalt?: () => void,
 	) {
@@ -67,6 +70,12 @@ export class MarketplaceScene extends WalkingScene {
 					prompt: "Press E to board the train",
 					canInteract: () => this.train?.canBoard() ?? false,
 					action: onOpenTravel,
+				},
+				{
+					position: ex.vec(MARKETPLACE_TRAIN_DEPOT.x, MARKETPLACE_TRAIN_DEPOT.y),
+					prompt: "Press E or Enter to visit the train depot",
+					radius: 100,
+					action: () => onOpenMarket("train-depot"),
 				},
 				{
 					position: ex.vec(
@@ -153,6 +162,7 @@ export class MarketplaceScene extends WalkingScene {
 			],
 			onAreaChange,
 			onPromptChange,
+			onPlayerPosition,
 		});
 	}
 
@@ -167,7 +177,11 @@ export class MarketplaceScene extends WalkingScene {
 			MARKETPLACE_MIN_ROW,
 		);
 		addProps(this, marketplaceProps, marketplaceImages);
-		this.train = new TrainController(findTrainRest(marketplaceProps), this);
+		this.train = new TrainController(
+			findTrainRest(marketplaceProps),
+			this,
+			farmTrainOptions(),
+		);
 		this.walt = new MarketplaceWalt(this);
 		this.addPlayer();
 	}
