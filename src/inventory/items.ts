@@ -5,15 +5,12 @@ import type { MovablePropKey } from "../world/mapData";
 import type { AnimalId } from "../world/livestockData";
 import { BREW_ITEM_DEFS, type BrewItemId } from "./brewItems";
 import { MATERIAL_ITEM_DEFS, type MaterialItemId } from "./materialItems";
+import { POTION_ITEM_DEFS } from "./potionItems";
 import { CATALYST_ITEMS, FISH_ITEMS, ROD_ITEMS } from "./specialItems";
+import type { PotionItemId } from "../../shared/potions";
 
 export type ItemId =
-	| "egg"
-	| "milk"
-	| "beef"
-	| "pork"
-	| "mutton"
-	| "chicken"
+	| "egg" | "milk" | "beef" | "pork" | "mutton" | "chicken"
 	| "hoe"
 	| "watering-can"
 	| "scythe"
@@ -36,6 +33,7 @@ export type ItemId =
 	| "sprinkler"
 	| MaterialItemId
 	| BrewItemId
+	| PotionItemId
 	| AnimalId
 	| RodId
 	| FishId
@@ -50,6 +48,7 @@ export type ItemKind =
 	| "animal"
 	| "material"
 	| "drink"
+	| "potion"
 	| "catalyst";
 
 export interface ItemDef {
@@ -68,15 +67,12 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 	beef: { id: "beef", name: "Beef", kind: "material", maxStack: 99, icon: "/assets/items/beef.webp", description: "Meat prepared by the butcher." },
 	mutton: { id: "mutton", name: "Mutton", kind: "material", maxStack: 99, icon: "/assets/items/mutton.webp", description: "Meat prepared by the butcher." },
 	pork: { id: "pork", name: "Pork", kind: "material", maxStack: 99, icon: "/assets/items/pork.webp", description: "Meat prepared by the butcher." },
-	egg: {
-		id: "egg", name: "Egg", kind: "material", maxStack: 99,
-		icon: "/assets/items/egg.webp", description: "A fresh egg collected from a hen.",
-	},
-	milk: {
-		id: "milk", name: "Milk", kind: "drink", maxStack: 99,
-		icon: "/assets/items/milk.webp", description: "A fresh bottle of milk collected from a cow.",
-	},
+	egg: { id: "egg", name: "Egg", kind: "material", maxStack: 99,
+		icon: "/assets/items/egg.webp", description: "A fresh egg collected from a hen." },
+	milk: { id: "milk", name: "Milk", kind: "drink", maxStack: 99,
+		icon: "/assets/items/milk.webp", description: "A fresh bottle of milk collected from a cow." },
 	...BREW_ITEM_DEFS,
+	...POTION_ITEM_DEFS,
 	...ROD_ITEMS,
 	...FISH_ITEMS,
 	...CATALYST_ITEMS,

@@ -1,8 +1,10 @@
 import type * as ex from "excalibur";
 import { isEmoteWheelOpen } from "../emotes/emoteStore";
 import { catalystForItem } from "../../shared/crops";
+import { potionForItem } from "../../shared/potions";
 import { isChatComposing } from "../chat/chatStore";
 import { activateCatalyst } from "../inventory/catalystUse";
+import { activatePotion } from "../inventory/potionUse";
 import type { FarmGreenhouse } from "./FarmGreenhouse";
 import { farmToolForItem } from "../inventory/items";
 import { isInventoryBlockingInput } from "../inventory/inventoryStore";
@@ -75,6 +77,10 @@ export class FarmToolInput {
 			const item = selectedFarmItem();
 			if (item && catalystForItem(item)) {
 				activateCatalyst(item);
+				return;
+			}
+			if (item && potionForItem(item)) {
+				activatePotion(item);
 				return;
 			}
 			if (this.host.barn.handleClick(evt.worldPos, item, this.host.farmProps)) return;
