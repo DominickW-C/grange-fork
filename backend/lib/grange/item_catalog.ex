@@ -16,6 +16,7 @@ defmodule Grange.ItemCatalog do
     daisies marigolds blue-flowers sprinkler wood-plank stone nails
     feeding-trough water-trough empty-bucket water-bucket animal-feed
     beer tomato_juice lettuce_juice
+    luck_potion growth_potion speed_potion capital_gain_potion
     cow hen sheep pig egg milk chicken beef mutton pork
     minnow bluegill carp catfish trout salmon golden-carp phishing loan-sharks-brother
   )

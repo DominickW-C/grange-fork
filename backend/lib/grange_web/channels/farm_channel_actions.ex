@@ -10,6 +10,7 @@ defmodule GrangeWeb.FarmChannelActions do
     Inventory,
     NpcQuest,
     PlayerItems,
+    Potions,
     TroughCycle
   }
 
@@ -65,6 +66,17 @@ defmodule GrangeWeb.FarmChannelActions do
     case FarmStore.sell(owner, item, count) do
       {:ok, _farm} -> {:reply, :ok, socket}
       {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
+    end
+  end
+
+  def use_potion(socket, owner, item) do
+    case Potions.use(owner, item) do
+      {:ok, result} ->
+        {:ok, farm} = FarmStore.refresh(owner)
+        {:reply, {:ok, Map.put(result, :farm, farm)}, socket}
+
+      {:error, reason} ->
+        {:reply, {:error, %{error: reason}}, socket}
     end
   end
 

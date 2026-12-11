@@ -41,6 +41,7 @@ defmodule Grange.FarmStore do
     FarmTroughs,
     FarmView,
     FieldWater,
+    HarvestLuck,
     Inventory,
     InventoryItem,
     InventorySlot,
@@ -178,6 +179,7 @@ defmodule Grange.FarmStore do
       FarmProp,
       Grange.NpcQuestRecord,
       FarmAnimal,
+      Grange.PlayerEffect,
       FarmRecord
     ]
     |> Enum.each(&Repo.delete_all/1)
@@ -282,6 +284,7 @@ defmodule Grange.FarmStore do
 
       Crops.can_harvest?(crop_id, opts[:tool]) ->
         Barn.add(owner, crop_id, 1)
+        HarvestLuck.apply(owner, crop_id)
         regrow_or_clear(owner, tile, crop_id, remaining)
 
       true ->
