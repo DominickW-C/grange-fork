@@ -289,9 +289,8 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 	/** Freezes the scene while the fishing overlay is open. */
 	setOverlayPaused(paused: boolean): void {
-		this.paused = paused;
 		this.fishing.setPaused(paused);
-		pauseFarmScene(this.inputManager, this.player, paused);
+		this.setMenuPaused(paused);
 	}
 
 	/** Freezes movement while a farmhouse, brewery, or train-menu overlay is open. */
