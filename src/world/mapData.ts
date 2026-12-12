@@ -106,6 +106,41 @@ export const isMovablePropAsset = (asset: string): asset is MovablePropKey =>
 /** Props that start carried in inventory rather than placed on the map. */
 export const STARTER_CARRIED_PROPS: ReadonlySet<number> = new Set<number>([17]);
 
+/**
+ * Movable props that are also tradable decorations: they can be bought and
+ * sold at the market and stored in the barn. The core buildings (farmhouse,
+ * barn) and the realtor's brewery stay put and are absent here.
+ */
+export type DecorPropKey =
+	| "well"
+	| "bench"
+	| "sign"
+	| "barrel"
+	| "crate"
+	| "oak-tree"
+	| "pine-tree"
+	| "apple-tree"
+	| "daisies"
+	| "marigolds"
+	| "blue-flowers";
+
+export const DECOR_PROP_ASSETS: readonly DecorPropKey[] = [
+	"well",
+	"bench",
+	"sign",
+	"barrel",
+	"crate",
+	"oak-tree",
+	"pine-tree",
+	"apple-tree",
+	"daisies",
+	"marigolds",
+	"blue-flowers",
+];
+
+export const isDecorPropAsset = (asset: string): asset is DecorPropKey =>
+	DECOR_PROP_ASSETS.includes(asset as DecorPropKey);
+
 /** Props the owning scene animates itself (currently only the train), so the
  * static prop renderers must skip drawing a still copy of them. */
 export const ANIMATED_PROPS: ReadonlySet<string> = new Set<string>([
