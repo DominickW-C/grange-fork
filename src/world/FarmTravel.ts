@@ -4,6 +4,7 @@ import { useGameStore } from "../store";
 import { withinBreweryReach } from "./breweryData";
 import { isNearFarmBridge } from "./farmTerrain";
 import type { InputManager } from "./InputManager";
+import { useLeadStore } from "./leadStore";
 import {
 	FARM_HOUSE_REACH,
 	isNearFarmTrain,
@@ -65,7 +66,14 @@ export class FarmTravel {
 		onOpenBrewery: (() => void) | null = null,
 		signPrompt: string | null = null,
 		onUseSign: (() => void) | null = null,
+		leadPrompt: string | null = null,
+		onReleaseLead: (() => void) | null = null,
 	): void {
+		// R releases one led animal regardless of what owns the prompt.
+		if (leadPrompt && onReleaseLead && input.consumePress("KeyR")) {
+			onReleaseLead();
+			return;
+		}
 		// A nearby gate or barn owns the prompt and the E key while in range.
 		if (gatePrompt) {
 			this.setPrompt(gatePrompt);
@@ -106,6 +114,15 @@ export class FarmTravel {
 		// also press C to open the cargo window. Splitting the key keeps the
 		// walk-up-and-board flow unchanged while cargo stays reachable.
 		if (nearTrain && train.canBoard()) {
+			if (this.isOwner && useLeadStore.getState().animals.length > 0) {
+				this.setPrompt("Load your led animals into a cart before boarding · E opens cargo");
+				if (input.consumePress("KeyE", "Enter")) {
+					this.setPrompt(null);
+					useInventoryStore.getState().setTrainCargoOpen(true);
+					return;
+				}
+				return;
+			}
 			const atCarts =
 				this.isOwner && isNearFarmTrainCart(player.pos.x, player.pos.y);
 			this.setPrompt(atCarts ? BOARD_PROMPT + CARGO_HINT : BOARD_PROMPT);
@@ -131,6 +148,10 @@ export class FarmTravel {
 						? "The corn maze is only open at night."
 						: null,
 			);
+			return;
+		}
+		if (leadPrompt) {
+			this.setPrompt(leadPrompt);
 			return;
 		}
 		this.setPrompt(null);

@@ -38,6 +38,7 @@ import { FenceLayer } from "./fenceRendering";
 import { FrameClock } from "./frameClock";
 import { HorseRiding } from "./horseRiding";
 import { InputManager } from "./InputManager";
+import { clearLeadFollowers, updateLeadFollowers } from "./leadFollowers";
 import { MAP_HEIGHT, MAP_WIDTH, props } from "./mapData";
 import { useNpcStore } from "./npcStore";
 import { SprinklerPlacementPreview } from "./SprinklerPlacementPreview";
@@ -61,13 +62,13 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	private readonly crops = new CropLayer(this);
 	private readonly sweepFx = new SweepFx(this);
 	private readonly combo = new ComboController();
-	private readonly blocks = new BlockRegistry();
-	private readonly fences = new FenceLayer(this, this.blocks);
-	private readonly farmProps = new FarmPropLayer(this, this.blocks);
+	readonly blocks = new BlockRegistry();
+	readonly fences = new FenceLayer(this, this.blocks);
+	readonly farmProps = new FarmPropLayer(this, this.blocks);
 	private readonly placement = new FarmPlacementPreview(this, this.farmProps);
 	private readonly fencePlacement = new FencePlacementPreview(this);
-	private readonly sprinklers = new SprinklerLayer(this);
-	private readonly animals = new AnimalLayer(this, () => this.isOwner);
+	readonly sprinklers = new SprinklerLayer(this);
+	readonly animals = new AnimalLayer(this, () => this.isOwner);
 	private readonly animalPlacement = new AnimalPlacementPreview(this);
 	private readonly sprinklerPlacement = new SprinklerPlacementPreview(this);
 	private toolInput!: FarmToolInput;
@@ -296,6 +297,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.travel.deactivate();
 		this.riding.deactivate(this.player);
 		this.presence?.clear();
+		clearLeadFollowers(this);
 		useComboStore.getState().clearCombo();
 	}
 

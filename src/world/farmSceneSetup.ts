@@ -20,6 +20,7 @@ import { updateFarmPlayer } from "./playerMovement";
 import type { SprinklerLayer } from "./sprinklerRendering";
 import { cameraAxis } from "./viewport";
 import { publishViewTransform } from "./viewTransform";
+import { attachLeadFollowers, updateLeadFollowers } from "./leadFollowers";
 
 export function createFarmPlayer(scene: ex.Scene): ex.Actor {
 	const player = new ex.Actor({
@@ -31,6 +32,7 @@ export function createFarmPlayer(scene: ex.Scene): ex.Actor {
 	});
 	addFarmerGraphics(player);
 	scene.add(player);
+	attachLeadFollowers(scene, () => player);
 	return player;
 }
 
@@ -146,5 +148,12 @@ export function stepFarmWorld(
 	);
 	sprinklers.update(step);
 	animals.update(step);
+	if (player.scene) updateLeadFollowers(player.scene, step);
+	presence?.update(step);
+}
+
+	sprinklers.update(step);
+	animals.update(step);
+	if (player.scene) updateLeadFollowers(player.scene, step);
 	presence?.update(step);
 }
