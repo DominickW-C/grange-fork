@@ -6,6 +6,7 @@ defmodule GrangeWeb.FarmChannelActions do
     Brewing,
     FarmGateActions,
     FarmStore,
+    FarmTrain,
     FarmTroughs,
     Inventory,
     NpcQuest,
@@ -154,5 +155,14 @@ defmodule GrangeWeb.FarmChannelActions do
     :ok = TroughCycle.dismiss_notice(owner)
     {:ok, _farm} = FarmStore.refresh(owner)
     {:reply, :ok, socket}
+  end
+
+  def train_act(socket, owner, action) do
+    with {:ok, :ok} <- FarmTrain.action(owner, action),
+         {:ok, _farm} <- FarmStore.refresh(owner) do
+      {:reply, :ok, socket}
+    else
+      {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
+    end
   end
 end
