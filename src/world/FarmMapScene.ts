@@ -278,8 +278,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 	/** Freezes movement while a farmhouse, brewery, or train-menu overlay is open. */
 	setMenuPaused(paused: boolean): void {
-		this.paused = paused;
-		pauseFarmScene(this.inputManager, this.player, paused);
+		this.paused = paused; pauseFarmScene(this.inputManager, this.player, paused);
 	}
 
 	/** Plays the train's departure, resolving once it has left the screen. */
