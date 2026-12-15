@@ -24,7 +24,6 @@ import { FarmScenePresence } from "./farmScenePresence";
 import { createFarmPlayer, syncSceneLayers } from "./farmSceneSetup";
 import { FarmTileSync } from "./farmSceneTiles";
 import {
-	clearFarmPlacements,
 	createFarmToolInput,
 	type FarmUpdateRefs,
 	runFarmPreUpdate,
@@ -192,7 +191,6 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			fishing: this.fishing,
 			riding: this.riding,
 			npc: this.npc,
-			onOpenTrough: this.onOpenTrough,
 			sign: this.sign,
 			presence: this.presence,
 			rider: this.rider,
@@ -205,6 +203,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			onOpenBrewery: this.onOpenBrewery,
 			onOpenSign: this.onOpenSign,
 			onOpenSignTravel: this.onOpenSignTravel,
+			onOpenTrough: this.onOpenTrough,
 			performAction: (c, r) => this.performAction(c, r),
 		};
 		this.toolInput = createFarmToolInput(
@@ -287,7 +286,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	override onDeactivate(): void {
 		this.deactivated = true;
 		this.emotes.detach();
-		clearFarmPlacements(this.updateRefs);
+		this.placements.clear();
 		this.toolInput?.clear();
 		this.inputManager?.destroy();
 		this.travel.deactivate();
