@@ -22,23 +22,19 @@ defmodule GrangeWeb.FarmChannel do
 
   alias Grange.{
     Accounts,
-    Chat,
     FarmAnimals,
     FarmPresence,
     FarmProps,
     FarmStore,
     FarmTrain,
     NpcQuest,
-    SleepVotes,
     WorldPosition
   }
 
-  alias GrangeWeb.{FarmChannelActions, FarmChannelStoryline, Presence}
+  alias GrangeWeb.{FarmChannelActions, FarmChannelSocial, FarmChannelStoryline, Presence}
 
   # A client sends at ~10 Hz; this only guards against abusive or buggy loops.
   @min_move_interval_ms 50
-  @min_emote_interval_ms 500
-  @emotes ~w(wave cheer dance sit sleep shrug)
 
   @impl true
   def join("farm:" <> owner, _payload, socket) do
@@ -243,7 +239,8 @@ defmodule GrangeWeb.FarmChannel do
   # from the session, and a visitor who travelled into town has presence paused
   # (see `handle_out/3`), so they stop hearing the farm behind them.
   @impl true
-  def handle_in("chat", %{"text" => text}, socket), do: handle_chat(text, socket)
+  def handle_in("chat", %{"text" => text}, socket),
+    do: FarmChannelSocial.handle_chat(text, socket)
 
   def handle_in("chat", _payload, socket),
     do: {:reply, {:error, %{error: "invalid message"}}, socket}
@@ -251,35 +248,11 @@ defmodule GrangeWeb.FarmChannel do
   # Emotes are cosmetic, like gate toggling: anyone in the room may play one,
   # including visitors when the owner has editing turned off.
   @impl true
-  def handle_in("emote", %{"emote" => emote}, socket) do
-    user = socket.assigns[:user]
-    owner = socket.assigns[:owner]
-    now = System.monotonic_time(:millisecond)
+  def handle_in("emote", %{"emote" => emote}, socket),
+    do: FarmChannelSocial.handle_emote(emote, socket)
 
-    cond do
-      not (is_binary(emote) and emote in @emotes) ->
-        {:reply, {:error, %{error: "unknown emote"}}, socket}
-
-      is_nil(user) or not is_binary(owner) ->
-        {:reply, {:error, %{error: "not logged in"}}, socket}
-
-      not emote_throttle_open?(socket.assigns[:last_emote_at], now) ->
-        {:reply, {:error, %{error: "emote ignored"}}, socket}
-
-      true ->
-        broadcast(socket, "emote", %{
-          name: user.username,
-          emote: emote,
-          at: System.system_time(:millisecond)
-        })
-
-        {:reply, :ok, assign(socket, :last_emote_at, now)}
-    end
-  end
-
-  def handle_in("emote", _payload, socket) do
-    {:reply, {:error, %{error: "unknown emote"}}, socket}
-  end
+  def handle_in("emote", _payload, socket),
+    do: {:reply, {:error, %{error: "unknown emote"}}, socket}
 
   # Farm presence is paused while the player travels into a hub; the channel
   # stays joined so owner-only actions such as selling produce still work.
@@ -306,39 +279,15 @@ defmodule GrangeWeb.FarmChannel do
   end
 
   @impl true
-  def handle_in("sleep", _payload, socket) do
-    with_user(socket, fn owner, username ->
-      case SleepVotes.request(owner, username) do
-        {:ok, result} -> {:reply, {:ok, %{result: result}}, socket}
-        {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
-      end
-    end)
-  end
+  def handle_in("sleep", _payload, socket), do: FarmChannelSocial.sleep(socket)
 
   @impl true
-  def handle_in("skipToNight", _payload, socket) do
-    with_user(socket, fn _owner, _username ->
-      if Grange.DayNight.phase(Grange.WorldClock.snapshot().cycle_time_ms) == :day do
-        Grange.WorldClock.skip_to_night()
-        {:reply, {:ok, %{result: :skipped}}, socket}
-      else
-        {:reply, {:error, %{error: "it is already night"}}, socket}
-      end
-    end)
-  end
+  def handle_in("skipToNight", _payload, socket), do: FarmChannelSocial.skip_to_night(socket)
 
   @impl true
   def handle_in("sleepVote", %{"decision" => decision}, socket)
-      when decision in ["accept", "decline"] do
-    with_user(socket, fn owner, username ->
-      action = if decision == "accept", do: :accept, else: :decline
-
-      case SleepVotes.vote(owner, username, action) do
-        {:ok, _result} -> {:reply, :ok, socket}
-        {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
-      end
-    end)
-  end
+      when decision in ["accept", "decline"],
+      do: FarmChannelSocial.sleep_vote(socket, decision)
 
   def handle_in("sleepVote", _payload, socket),
     do: {:reply, {:error, %{error: "invalid vote"}}, socket}
@@ -350,24 +299,6 @@ defmodule GrangeWeb.FarmChannel do
   def handle_out("chat", payload, socket) do
     if socket.assigns[:chat_active], do: push(socket, "chat", payload)
     {:noreply, socket}
-  end
-
-  defp handle_chat(text, socket) do
-    user = socket.assigns[:user]
-    owner = socket.assigns[:owner]
-    now = System.monotonic_time(:millisecond)
-
-    with %{username: username} <- user,
-         true <- is_binary(owner),
-         {:ok, line} <- Chat.normalize(text),
-         {:ok, sent_at} <- Chat.throttle(socket.assigns[:chat_sent_at] || [], now) do
-      broadcast!(socket, "chat", Chat.line_payload(username, line))
-      {:reply, :ok, assign(socket, :chat_sent_at, sent_at)}
-    else
-      {:error, :slow_down} -> {:reply, {:error, %{error: "slow down"}}, socket}
-      {:error, reason} when is_binary(reason) -> {:reply, {:error, %{error: reason}}, socket}
-      _ -> {:reply, {:error, %{error: "not logged in"}}, socket}
-    end
   end
 
   defp npc_status(owner, username) when owner == username, do: NpcQuest.status(owner)
@@ -394,7 +325,4 @@ defmodule GrangeWeb.FarmChannel do
 
   defp throttle_open?(nil, _now), do: true
   defp throttle_open?(last, now), do: now - last >= @min_move_interval_ms
-
-  defp emote_throttle_open?(nil, _now), do: true
-  defp emote_throttle_open?(last, now), do: now - last >= @min_emote_interval_ms
 end

@@ -1,6 +1,11 @@
 import * as ex from "excalibur";
+import type { ActiveFarm } from "../../shared/types";
+import type { AnimalLayer } from "./AnimalLayer";
+import type { BlockRegistry } from "./blocking";
 import { depthForY } from "./depth";
 import { addFarmerGraphics, updateFarmerGraphics } from "./farmerSprite";
+import type { FarmPropLayer } from "./farmPropLayer";
+import type { FenceLayer } from "./fenceRendering";
 import type { HorseRiding } from "./horseRiding";
 import type { InputManager, InputVector } from "./InputManager";
 import type { LandBorderHint } from "./landBorder";
@@ -12,14 +17,9 @@ import {
 	TILE_SIZE,
 } from "./mapData";
 import { updateFarmPlayer } from "./playerMovement";
+import type { SprinklerLayer } from "./sprinklerRendering";
 import { cameraAxis } from "./viewport";
 import { publishViewTransform } from "./viewTransform";
-import type { AnimalLayer } from "./AnimalLayer";
-import type { BlockRegistry } from "./blocking";
-import type { FarmPropLayer } from "./farmPropLayer";
-import type { FenceLayer } from "./fenceRendering";
-import type { SprinklerLayer } from "./sprinklerRendering";
-import type { ActiveFarm } from "../../shared/types";
 
 export function createFarmPlayer(scene: ex.Scene): ex.Actor {
 	const player = new ex.Actor({
@@ -109,4 +109,42 @@ export function syncFarmLayers(
 	fences.set(farm?.fences ?? [], farm?.gates ?? []);
 	sprinklers.set(farm?.sprinklers ?? []);
 	animals.set(farm, blocks);
+}
+
+/** Syncs the farm's tile, layer, sprinkler, animal, and presence state for one frame. */
+export function stepFarmWorld(
+	farm: ActiveFarm | null,
+	step: number,
+	player: ex.Actor,
+	train: {
+		setVisible: (v: boolean) => void;
+		update: (s: number) => void;
+		isParked: () => boolean;
+	},
+	riding: HorseRiding,
+	tileSync: { syncLandLevel: (f: ActiveFarm | null) => void },
+	blocks: BlockRegistry,
+	farmProps: FarmPropLayer,
+	fences: FenceLayer,
+	sprinklers: SprinklerLayer,
+	animals: AnimalLayer,
+	presence?: { update: (s: number) => void },
+): void {
+	const hasTrain = farm?.has_train !== false;
+	train.setVisible(hasTrain);
+	train.update(step);
+	player.graphics.visible = train.isParked() && !riding.isMounted();
+	tileSync.syncLandLevel(farm);
+	syncFarmLayers(
+		blocks,
+		farmProps,
+		fences,
+		sprinklers,
+		animals,
+		farm,
+		hasTrain,
+	);
+	sprinklers.update(step);
+	animals.update(step);
+	presence?.update(step);
 }
