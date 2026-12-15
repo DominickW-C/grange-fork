@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import {
+	MARKETPLACE_LIVESTOCK_ENTRANCE,
 	MARKETPLACE_PLAYER_SPAWN,
 	MARKETPLACE_TRAIN_DEPOT,
 	MARKETPLACE_TRAIN_STOP,
@@ -323,8 +324,21 @@ export async function walkToBank(page: Page): Promise<void> {
 }
 
 /** Walks from the marketplace spawn to the livestock market door. */
-export async function walkToLivestock(page: Page): Promise<void> {
-	await walkUntilPrompt(page, ["a"], "enter the livestock market");
+export async function walkToLivestock(
+	page: Page,
+	timeout = 20_000,
+): Promise<void> {
+	await movePlayerNear(
+		page,
+		MARKETPLACE_LIVESTOCK_ENTRANCE.x,
+		MARKETPLACE_LIVESTOCK_ENTRANCE.y,
+		12,
+		{ reach: 60, timeout },
+	);
+	await expect(page.getByTestId("travel-prompt")).toContainText(
+		"enter the livestock market",
+		{ timeout },
+	);
 }
 
 /** Opens the door under the current prompt by pressing E. */
