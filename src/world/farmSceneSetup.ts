@@ -20,6 +20,7 @@ import { updateFarmPlayer } from "./playerMovement";
 import type { SprinklerLayer } from "./sprinklerRendering";
 import { cameraAxis } from "./viewport";
 import { publishViewTransform } from "./viewTransform";
+import type { TroughLayer } from "./TroughLayer";
 import { attachLeadFollowers, updateLeadFollowers } from "./leadFollowers";
 
 export function createFarmPlayer(scene: ex.Scene): ex.Actor {
@@ -104,12 +105,14 @@ export function syncFarmLayers(
 	fences: FenceLayer,
 	sprinklers: SprinklerLayer,
 	animals: AnimalLayer,
+	troughs: TroughLayer,
 	farm: ActiveFarm | null,
 	hasTrain = true,
 ): void {
 	farmProps.set(farm?.prop_overrides ?? [], hasTrain, farm?.sign_text ?? "");
 	fences.set(farm?.fences ?? [], farm?.gates ?? []);
 	sprinklers.set(farm?.sprinklers ?? []);
+	troughs.sync(farm);
 	animals.set(farm, blocks);
 }
 
@@ -130,6 +133,7 @@ export function stepFarmWorld(
 	fences: FenceLayer,
 	sprinklers: SprinklerLayer,
 	animals: AnimalLayer,
+	troughs: TroughLayer,
 	presence?: { update: (s: number) => void },
 ): void {
 	const hasTrain = farm?.has_train !== false;
@@ -143,6 +147,7 @@ export function stepFarmWorld(
 		fences,
 		sprinklers,
 		animals,
+		troughs,
 		farm,
 		hasTrain,
 	);
@@ -150,4 +155,30 @@ export function stepFarmWorld(
 	animals.update(step);
 	if (player.scene) updateLeadFollowers(player.scene, step);
 	presence?.update(step);
+}
+
+/** The scene's layer objects, destructured once per sync. */
+export interface FarmLayerHost {
+	blocks: BlockRegistry;
+	farmProps: FarmPropLayer;
+	fences: FenceLayer;
+	sprinklers: SprinklerLayer;
+	animals: AnimalLayer;
+	troughs: TroughLayer;
+}
+
+export function syncSceneLayers(
+	host: FarmLayerHost,
+	farm: ActiveFarm | null,
+): void {
+	syncFarmLayers(
+		host.blocks,
+		host.farmProps,
+		host.fences,
+		host.sprinklers,
+		host.animals,
+		host.troughs,
+		farm,
+		farm?.has_train !== false,
+	);
 }

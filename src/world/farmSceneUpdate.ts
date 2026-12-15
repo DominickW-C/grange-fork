@@ -41,6 +41,8 @@ import type { SprinklerLayer } from "./sprinklerRendering";
 import type { StorylineSign } from "./storylineSign";
 import type { SweepFx } from "./sweepFx";
 import type { TrainController } from "./train";
+import type { TroughLayer } from "./TroughLayer";
+import type { TroughPlacementPreview } from "./TroughPlacementPreview";
 
 export interface FarmUpdateRefs {
 	owner: string;
@@ -52,10 +54,12 @@ export interface FarmUpdateRefs {
 	fences: FenceLayer;
 	sprinklers: SprinklerLayer;
 	animals: AnimalLayer;
+	troughs: TroughLayer;
 	placement: FarmPlacementPreview;
 	fencePlacement: FencePlacementPreview;
 	sprinklerPlacement: SprinklerPlacementPreview;
 	animalPlacement: AnimalPlacementPreview;
+	troughPlacement: TroughPlacementPreview;
 	tileSync: FarmTileSync;
 	train: TrainController;
 	travel: FarmTravel;
@@ -75,6 +79,7 @@ export interface FarmUpdateRefs {
 	onOpenBrewery: () => void;
 	onOpenSign: () => void;
 	onOpenSignTravel?: () => void;
+	onOpenTrough?: (troughId: number) => void;
 	performAction: (column: number, row: number) => void;
 }
 
@@ -100,6 +105,7 @@ export function runFarmPreUpdate(
 		refs.fencePlacement,
 		refs.sprinklerPlacement,
 		refs.animalPlacement,
+		refs.troughPlacement,
 	);
 	const farm = useGameStore.getState().activeFarm;
 	stepFarmWorld(
@@ -114,6 +120,7 @@ export function runFarmPreUpdate(
 		refs.fences,
 		refs.sprinklers,
 		refs.animals,
+		refs.troughs,
 		refs.presence,
 	);
 
@@ -197,6 +204,7 @@ export function clearFarmPlacements(refs: FarmUpdateRefs): void {
 		refs.fencePlacement,
 		refs.sprinklerPlacement,
 		refs.animalPlacement,
+		refs.troughPlacement,
 	]) {
 		p.clear();
 	}
@@ -217,7 +225,9 @@ export function createFarmToolInput(
 		fencePlacement: refs.fencePlacement,
 		sprinklerPlacement: refs.sprinklerPlacement,
 		animalPlacement: refs.animalPlacement,
+		troughPlacement: refs.troughPlacement,
 		animals: refs.animals,
+		onOpenTrough: refs.onOpenTrough,
 		canEdit: () =>
 			canEditFarm(useGameStore.getState().activeFarm, refs.isOwner),
 		canRearrangeProps: () => canRearrangeProps(refs.isOwner),
