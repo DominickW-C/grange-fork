@@ -20,6 +20,7 @@ import {
 } from "./hubClient";
 import { HubPlayers } from "./hubPlayers";
 import { InputManager } from "./InputManager";
+import { attachLeadFollowers, clearLeadFollowers, updateLeadFollowers } from "./leadFollowers";
 import { MAX_INTERACTION_DISTANCE } from "./interaction";
 import { MAP_HEIGHT, MAP_WIDTH } from "./mapData";
 import { updateWalkingPlayer } from "./playerMovement";
@@ -28,7 +29,7 @@ import { cameraAxis } from "./viewport";
 import { publishViewTransform } from "./viewTransform";
 import {
 	clearEmoteOnAction,
-	handleEmoteWheelInput,
+	emoteWheelFreezesFrame,
 	registerLocalEmoteHandler,
 } from "./walkingEmotes";
 import { ensureSceneResources } from "./worldAssets";
@@ -145,6 +146,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		});
 		addFarmerGraphics(this.player);
 		this.add(this.player);
+		attachLeadFollowers(this, () => this.player);
 		if (this.options.hubArea) {
 			const username = useGameStore.getState().username;
 			this.hubPlayers = new HubPlayers(this, this.player, username || "Farmer");
@@ -198,13 +200,13 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 
 	/** Syncs and eases remote avatars; subclasses may call it before returning. */
 	protected updateHub(delta: number): void {
-		const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
-		if (!hasTrain) return;
-		if (this.options.hubArea && !this.isHubJoined) {
-			joinHub(this.options.hubArea);
-			this.isHubJoined = true;
+		if (useGameStore.getState().activeFarm?.has_train !== false) {
+			if (this.options.hubArea && !this.isHubJoined) {
+				joinHub(this.options.hubArea);
+				this.isHubJoined = true;
+			}
+			this.hubPlayers?.sync(getHubPeers());
 		}
-		this.hubPlayers?.sync(getHubPeers());
 		this.hubPlayers?.update(delta);
 	}
 
@@ -233,6 +235,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		publishViewTransform(engine, this.camera);
 		// Other players keep moving while a DOM overlay pauses the local player.
 		this.updateHub(step);
+		updateLeadFollowers(this, step);
 		this.bonkFx?.update(step);
 
 		if (!this.inputManager || this.paused || isInventoryBlockingInput()) return;
@@ -248,11 +251,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 			updateFarmerGraphics(this.player, { x: 0, y: 0 });
 			return;
 		}
-		if (handleEmoteWheelInput(this.inputManager)) {
-			this.player.vel = ex.Vector.Zero;
-			updateFarmerGraphics(this.player, { x: 0, y: 0 });
-			return;
-		}
+		if (emoteWheelFreezesFrame(this.inputManager, this.player)) return;
 		const direction = this.inputManager.getMovementVector();
 		updateWalkingPlayer(
 			this.player,
@@ -278,11 +277,11 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		clearEmoteOnAction(this.inputManager, this.player);
 		updateFarmerGraphics(this.player, direction);
 		this.reportPosition();
-		if (this.options.hubArea) {
-			const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
-			if (hasTrain) {
-				publishHubPosition(this.player.pos.x, this.player.pos.y);
-			}
+		if (
+			this.options.hubArea &&
+			useGameStore.getState().activeFarm?.has_train !== false
+		) {
+			publishHubPosition(this.player.pos.x, this.player.pos.y);
 		}
 
 		const interaction = this.options.interactions.find(
@@ -344,6 +343,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		this.setPrompt(null);
 		this.hubPlayers?.clear();
 		this.bonkFx?.clear();
+		clearLeadFollowers(this);
 		if (this.options.hubArea) {
 			leaveHub();
 			this.isHubJoined = false;

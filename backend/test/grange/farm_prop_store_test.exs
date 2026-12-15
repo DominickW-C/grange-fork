@@ -141,7 +141,15 @@ defmodule Grange.FarmPropStoreTest do
     assert view.prop_inventory["greenhouse"] == nil
 
     assert Enum.find(view.prop_overrides, &(&1.index == 17)) ==
-             %{index: 17, asset: "greenhouse", x: 480, y: 416, carried: false}
+             %{
+               index: 17,
+               asset: "greenhouse",
+               x: 480,
+               y: 416,
+               carried: false,
+               stored: false,
+               sold: false
+             }
 
     assert {:ok, view} = FarmStore.prop_action("Alice", %{"kind" => "dig", "index" => 17})
     assert view.prop_inventory["greenhouse"] == 1

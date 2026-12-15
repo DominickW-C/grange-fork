@@ -19,6 +19,8 @@ import type { BlockRegistry } from "./blocking";
 import type { FarmPropLayer } from "./farmPropLayer";
 import type { FenceLayer } from "./fenceRendering";
 import type { SprinklerLayer } from "./sprinklerRendering";
+import type { TroughLayer } from "./TroughLayer";
+import { attachLeadFollowers } from "./leadFollowers";
 import type { ActiveFarm } from "../../shared/types";
 
 export function createFarmPlayer(scene: ex.Scene): ex.Actor {
@@ -31,6 +33,7 @@ export function createFarmPlayer(scene: ex.Scene): ex.Actor {
 	});
 	addFarmerGraphics(player);
 	scene.add(player);
+	attachLeadFollowers(scene, () => player);
 	return player;
 }
 
@@ -102,11 +105,39 @@ export function syncFarmLayers(
 	fences: FenceLayer,
 	sprinklers: SprinklerLayer,
 	animals: AnimalLayer,
+	troughs: TroughLayer,
 	farm: ActiveFarm | null,
 	hasTrain = true,
 ): void {
 	farmProps.set(farm?.prop_overrides ?? [], hasTrain, farm?.sign_text ?? "");
 	fences.set(farm?.fences ?? [], farm?.gates ?? []);
 	sprinklers.set(farm?.sprinklers ?? []);
+	troughs.sync(farm);
 	animals.set(farm, blocks);
+}
+
+/** The scene's layer objects, destructured once per sync. */
+export interface FarmLayerHost {
+	blocks: BlockRegistry;
+	farmProps: FarmPropLayer;
+	fences: FenceLayer;
+	sprinklers: SprinklerLayer;
+	animals: AnimalLayer;
+	troughs: TroughLayer;
+}
+
+export function syncSceneLayers(
+	host: FarmLayerHost,
+	farm: ActiveFarm | null,
+): void {
+	syncFarmLayers(
+		host.blocks,
+		host.farmProps,
+		host.fences,
+		host.sprinklers,
+		host.animals,
+		host.troughs,
+		farm,
+		farm?.has_train !== false,
+	);
 }

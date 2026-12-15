@@ -5,6 +5,7 @@ import { farmerEmoteImage } from "./farmerEmotes";
 import { farmerImage } from "./farmerSprite";
 import {
 	animalAnimationResources,
+	leadAnimalResources,
 	livestockResources,
 } from "./livestockResources";
 import { marketplaceResources } from "./marketplaceResources";
@@ -12,11 +13,13 @@ import {
 	resources,
 	smokeImages,
 	terrainImage,
+	trainCartImage,
 	trainFrameImages,
 	trainImage,
 	trainTracksImage,
 } from "./resources";
 import { sprinklerResources } from "./sprinklerResources";
+import { troughResources } from "./troughData";
 import type { WorldSceneName } from "./WalkingScene";
 import { waltImages } from "./waltSprites";
 
@@ -35,6 +38,7 @@ function unique(groups: ex.ImageSource[][]): ex.ImageSource[] {
 const farmAssets = unique([
 	resources,
 	sprinklerResources,
+	troughResources,
 	animalAnimationResources,
 	waltImages,
 ]);
@@ -45,22 +49,29 @@ const avatarAssets = [farmerImage, farmerEmoteImage];
 /** The marketplace reuses the meadow tilesheet and the animated train. */
 const marketplaceAssets = unique([
 	avatarAssets,
+	leadAnimalResources,
 	[
 		terrainImage,
 		trainImage,
+		trainCartImage,
 		trainTracksImage,
 		...trainFrameImages,
 		...smokeImages,
 	],
 	marketplaceResources,
+	waltImages,
 ]);
 
 const sceneAssets: Record<WorldSceneName, ex.ImageSource[]> = {
 	"farm-map": farmAssets,
 	marketplace: marketplaceAssets,
-	casino: unique([avatarAssets, casinoResources]),
-	"livestock-market": unique([avatarAssets, livestockResources]),
-	bank: unique([avatarAssets, bankResources]),
+	casino: unique([avatarAssets, leadAnimalResources, casinoResources]),
+	"livestock-market": unique([
+		avatarAssets,
+		leadAnimalResources,
+		livestockResources,
+	]),
+	bank: unique([avatarAssets, leadAnimalResources, bankResources]),
 };
 
 const pendingScenes = new Map<WorldSceneName, Promise<void>>();

@@ -32,6 +32,8 @@ defmodule Grange.FarmStore do
     FarmSettings,
     FarmSprinklers,
     FarmTick,
+    FarmTrough,
+    FarmTroughs,
     FarmView,
     FieldWater,
     HarvestLuck,
@@ -165,7 +167,7 @@ defmodule Grange.FarmStore do
     # Child tables first so foreign keys are satisfied, then the farms.
     [
       Tile,
-      Grange.BarnItem,
+      BarnItem,
       Grange.PlayerItem,
       Grange.InventoryItem,
       Grange.InventorySlot,
@@ -173,6 +175,7 @@ defmodule Grange.FarmStore do
       Grange.FarmFence,
       Grange.FarmGate,
       Grange.FarmSprinkler,
+      FarmTrough,
       Grange.FarmProp,
       Grange.NpcQuestRecord,
       Grange.FarmAnimal,
@@ -242,6 +245,12 @@ defmodule Grange.FarmStore do
   defp mutate(owner, _actor, kind, x, y, _opts)
        when kind in [:place_sprinkler, :remove_sprinkler],
        do: FarmSprinklers.action(owner, kind, x, y)
+
+  defp mutate(owner, _actor, :place_trough, x, y, opts),
+    do: FarmTroughs.place(owner, opts[:trough_kind], x, y)
+
+  defp mutate(owner, _actor, :remove_trough, x, y, _opts),
+    do: FarmTroughs.remove(owner, x, y)
 
   defp mutate(owner, actor, kind, x, y, opts) do
     case tile_at(owner, x, y) do

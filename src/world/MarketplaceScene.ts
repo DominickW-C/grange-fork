@@ -35,6 +35,8 @@ import {
 	WALT_REACH,
 } from "./marketplaceWalt";
 import { useGameStore } from "../store";
+import { useInventoryStore } from "../inventory/inventoryStore";
+import { useLeadStore } from "./leadStore";
 import { useNpcStore } from "./npcStore";
 import {
 	type SceneActivationData,
@@ -67,9 +69,17 @@ export class MarketplaceScene extends WalkingScene {
 			interactions: [
 				{
 					position: ex.vec(MARKETPLACE_TRAIN_STOP.x, MARKETPLACE_TRAIN_STOP.y),
-					prompt: "Press E to board the train",
-					canInteract: () => this.train?.canBoard() ?? false,
-					action: onOpenTravel,
+					prompt: "Press E to board the train or load animals",
+					canInteract: () =>
+						useGameStore.getState().activeFarm?.has_train !== false &&
+						(this.train?.canBoard() ?? false),
+					action: () => {
+						if (useLeadStore.getState().animals.length > 0) {
+							useInventoryStore.getState().setTrainCargoOpen(true);
+						} else {
+							onOpenTravel();
+						}
+					},
 				},
 				{
 					position: ex.vec(MARKETPLACE_TRAIN_DEPOT.x, MARKETPLACE_TRAIN_DEPOT.y),
@@ -149,12 +159,13 @@ export class MarketplaceScene extends WalkingScene {
 				{
 					position: ex.vec(WALT_MARKET_SPAWN.x, WALT_MARKET_SPAWN.y),
 					prompt: "Press E or Enter to talk to Walt",
+					radius: Number.POSITIVE_INFINITY,
 					canInteract: () => {
 						const hasTrain =
 							useGameStore.getState().activeFarm?.has_train ?? true;
 						const stage = useNpcStore.getState().status?.stage;
 						if (!shouldShowMarketWalt(hasTrain, stage)) return false;
-						const pos = marketWaltPosition(stage);
+						const pos = this.walt?.actor.pos ?? marketWaltPosition(stage);
 						return this.player.pos.distance(ex.vec(pos.x, pos.y)) <= WALT_REACH;
 					},
 					action: () => this.onTalkToWalt?.(),
@@ -209,7 +220,7 @@ export class MarketplaceScene extends WalkingScene {
 		this.player.graphics.visible = true;
 		const hasTrain = useGameStore.getState().activeFarm?.has_train ?? true;
 		const stage = useNpcStore.getState().status?.stage;
-		this.walt?.update(hasTrain, stage);
+		this.walt?.update(hasTrain, stage, this.player.pos, step);
 
 		if (
 			!hasTrain &&
@@ -226,6 +237,7 @@ export class MarketplaceScene extends WalkingScene {
 
 	/** Plays the train's departure, resolving once it has left the screen. */
 	async departTrain(): Promise<void> {
+		if (useGameStore.getState().activeFarm?.has_train === false) return;
 		if (!this.train?.canBoard()) return;
 		await new Promise<void>((resolve) => this.train?.depart(resolve));
 	}

@@ -8,6 +8,7 @@ import { MATERIAL_ITEM_DEFS, type MaterialItemId } from "./materialItems";
 import { POTION_ITEM_DEFS } from "./potionItems";
 import { CATALYST_ITEMS, FISH_ITEMS, ROD_ITEMS } from "./specialItems";
 import type { PotionItemId } from "../../shared/potions";
+import { TROUGH_ITEM_DEFS, type TroughRelatedItemId } from "./troughItems";
 
 export type ItemId =
 	| "egg" | "milk" | "beef" | "pork" | "mutton" | "chicken"
@@ -31,6 +32,7 @@ export type ItemId =
 	| "gate"
 	| "shovel"
 	| "sprinkler"
+	| TroughRelatedItemId
 	| MaterialItemId
 	| BrewItemId
 	| PotionItemId
@@ -76,6 +78,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 	...ROD_ITEMS,
 	...FISH_ITEMS,
 	...CATALYST_ITEMS,
+	...TROUGH_ITEM_DEFS,
 	hoe: {
 		id: "hoe",
 		name: "Hoe",
@@ -295,19 +298,17 @@ export function cropForSeedItem(itemId: ItemId | null | undefined): CropId | nul
 	return itemId ? (SEED_CROPS[itemId] ?? null) : null;
 }
 
+const FARM_TOOLS: Partial<Record<ItemId, FarmToolId>> = {
+	hoe: "hoe",
+	"watering-can": "bucket",
+	scythe: "scythe",
+};
+
 /**
  * Maps a held inventory item to the farm action it performs. Selecting the
  * matching hotbar slot makes the hotbar the single tool selector.
  */
 export function farmToolForItem(itemId: ItemId | null): FarmToolId | null {
-	switch (itemId) {
-		case "hoe":
-			return "hoe";
-		case "watering-can":
-			return "bucket";
-		case "scythe":
-			return "scythe";
-		default:
-			return itemId && cropForSeedItem(itemId) ? "seed" : null;
-	}
+	if (!itemId) return null;
+	return FARM_TOOLS[itemId] ?? (cropForSeedItem(itemId) ? "seed" : null);
 }
