@@ -124,7 +124,8 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.backgroundColor = ex.Color.fromHex("#79a44d");
 		this.inputManager = new InputManager();
 
-		const terrain = buildTerrain(useGameStore.getState().activeFarm?.land_level ?? 0);
+		const farm = this.ownedFarm();
+		const terrain = buildTerrain(farm?.land_level ?? 0);
 		this.sheet = terrain.sheet;
 		this.terrain = terrain.tileMap;
 		this.add(this.terrain);
@@ -132,7 +133,6 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.tileSync = new FarmTileSync({ terrain: this.terrain, sheet: this.sheet, crops: this.crops });
 
 		// Populate saved farm props and their collision/tool footprints.
-		const farm = useGameStore.getState().activeFarm;
 		setFarmLandLevel(farm?.land_level ?? 0);
 		syncSceneLayers(this, farm);
 		this.tileSync.syncLandLevel(farm);
@@ -203,7 +203,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		if (context.data?.spawn) {
 			this.player.pos = ex.vec(context.data.spawn.x, context.data.spawn.y);
 		}
-		const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
+		const hasTrain = this.ownedFarm()?.has_train !== false;
 		this.train.setVisible(hasTrain);
 		this.train.reset(context.data?.trainArriving ?? false);
 		this.sign.syncVisibility(hasTrain, useNpcStore.getState().status?.stage);
@@ -219,7 +219,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			selectedFarmItem(), blocked, this.placements.prop, this.placements.fence,
 			this.placements.sprinkler, this.placements.animal, this.placements.trough,
 		);
-		const farm = useGameStore.getState().activeFarm;
+		const farm = this.ownedFarm();
 		this.train.setVisible(farm?.has_train !== false);
 		this.train.update(step);
 		this.player.graphics.visible = this.train.isParked() && !this.riding.isMounted();
@@ -280,11 +280,16 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			farmActionOnSpace(this.inputManager, this.player.pos, (column, row) =>
 				this.performAction(column, row),
 			);
-		const changed = this.tileSync.sync(useGameStore.getState().activeFarm);
+		const changed = this.tileSync.sync(farm);
 		if (changed) this.hud.refresh();
-		this.tileSync.syncGrowing(useGameStore.getState().activeFarm, Date.now());
+		this.tileSync.syncGrowing(farm, Date.now());
 		this.sweepFx.update(step);
 		this.combo.update();
+	}
+
+	private ownedFarm() {
+		const farm = useGameStore.getState().activeFarm;
+		return farm?.owner === this.owner ? farm : null;
 	}
 
 	/** Freezes the scene while the fishing overlay is open. */

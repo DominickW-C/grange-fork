@@ -13,6 +13,7 @@ import {
 	resources,
 	smokeImages,
 	terrainImage,
+	trainCartImage,
 	trainFrameImages,
 	trainImage,
 	trainTracksImage,
@@ -52,11 +53,13 @@ const marketplaceAssets = unique([
 	[
 		terrainImage,
 		trainImage,
+		trainCartImage,
 		trainTracksImage,
 		...trainFrameImages,
 		...smokeImages,
 	],
 	marketplaceResources,
+	waltImages,
 ]);
 
 const sceneAssets: Record<WorldSceneName, ex.ImageSource[]> = {

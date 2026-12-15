@@ -200,13 +200,13 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 
 	/** Syncs and eases remote avatars; subclasses may call it before returning. */
 	protected updateHub(delta: number): void {
-		const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
-		if (!hasTrain) return;
-		if (this.options.hubArea && !this.isHubJoined) {
-			joinHub(this.options.hubArea);
-			this.isHubJoined = true;
+		if (useGameStore.getState().activeFarm?.has_train !== false) {
+			if (this.options.hubArea && !this.isHubJoined) {
+				joinHub(this.options.hubArea);
+				this.isHubJoined = true;
+			}
+			this.hubPlayers?.sync(getHubPeers());
 		}
-		this.hubPlayers?.sync(getHubPeers());
 		this.hubPlayers?.update(delta);
 	}
 
@@ -277,11 +277,11 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		clearEmoteOnAction(this.inputManager, this.player);
 		updateFarmerGraphics(this.player, direction);
 		this.reportPosition();
-		if (this.options.hubArea) {
-			const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
-			if (hasTrain) {
-				publishHubPosition(this.player.pos.x, this.player.pos.y);
-			}
+		if (
+			this.options.hubArea &&
+			useGameStore.getState().activeFarm?.has_train !== false
+		) {
+			publishHubPosition(this.player.pos.x, this.player.pos.y);
 		}
 
 		const interaction = this.options.interactions.find(
