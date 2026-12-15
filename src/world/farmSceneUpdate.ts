@@ -5,12 +5,10 @@ import { isEmoteWheelOpen } from "../emotes/emoteStore";
 import { isInventoryBlockingInput } from "../inventory/inventoryStore";
 import { useGameStore } from "../store";
 import type { AnimalLayer } from "./AnimalLayer";
-import type { AnimalPlacementPreview } from "./AnimalPlacementPreview";
 import type { BlockRegistry } from "./blocking";
 import type { FarmBarn } from "./FarmBarn";
-import type { FarmPlacementPreview } from "./FarmPlacementPreview";
+import type { FarmPlacements } from "./farmPlacements";
 import type { FarmTravel } from "./FarmTravel";
-import type { FencePlacementPreview } from "./FencePlacementPreview";
 import type { ComboController } from "./farmCombo";
 import type { FarmFishing } from "./farmFishing";
 import type { FarmNpc } from "./farmNpc";
@@ -36,11 +34,11 @@ import type { FenceLayer } from "./fenceRendering";
 import type { HorseRiding } from "./horseRiding";
 import type { InputManager } from "./InputManager";
 import { useNpcStore } from "./npcStore";
-import type { SprinklerPlacementPreview } from "./SprinklerPlacementPreview";
 import type { SprinklerLayer } from "./sprinklerRendering";
 import type { StorylineSign } from "./storylineSign";
 import type { SweepFx } from "./sweepFx";
 import type { TrainController } from "./train";
+import type { TroughLayer } from "./TroughLayer";
 
 export interface FarmUpdateRefs {
 	owner: string;
@@ -52,10 +50,8 @@ export interface FarmUpdateRefs {
 	fences: FenceLayer;
 	sprinklers: SprinklerLayer;
 	animals: AnimalLayer;
-	placement: FarmPlacementPreview;
-	fencePlacement: FencePlacementPreview;
-	sprinklerPlacement: SprinklerPlacementPreview;
-	animalPlacement: AnimalPlacementPreview;
+	troughs: TroughLayer;
+	placements: FarmPlacements;
 	tileSync: FarmTileSync;
 	train: TrainController;
 	travel: FarmTravel;
@@ -75,6 +71,7 @@ export interface FarmUpdateRefs {
 	onOpenBrewery: () => void;
 	onOpenSign: () => void;
 	onOpenSignTravel?: () => void;
+	onOpenTrough?: (troughId: number) => void;
 	performAction: (column: number, row: number) => void;
 }
 
@@ -96,10 +93,11 @@ export function runFarmPreUpdate(
 	clearStalePlacements(
 		selectedFarmItem(),
 		blocked,
-		refs.placement,
-		refs.fencePlacement,
-		refs.sprinklerPlacement,
-		refs.animalPlacement,
+		refs.placements.prop,
+		refs.placements.fence,
+		refs.placements.sprinkler,
+		refs.placements.animal,
+		refs.placements.trough,
 	);
 	const farm = useGameStore.getState().activeFarm;
 	stepFarmWorld(
@@ -114,6 +112,7 @@ export function runFarmPreUpdate(
 		refs.fences,
 		refs.sprinklers,
 		refs.animals,
+		refs.troughs,
 		refs.presence,
 	);
 
@@ -192,14 +191,7 @@ export function runFarmPreUpdate(
 
 /** Clears all active placement previews when leaving the farm scene. */
 export function clearFarmPlacements(refs: FarmUpdateRefs): void {
-	for (const p of [
-		refs.placement,
-		refs.fencePlacement,
-		refs.sprinklerPlacement,
-		refs.animalPlacement,
-	]) {
-		p.clear();
-	}
+	refs.placements.clear();
 }
 
 /** Wires the farm's pointer/tool input controller using the shared scene refs. */
@@ -213,11 +205,13 @@ export function createFarmToolInput(
 		blocks: refs.blocks,
 		farmProps: refs.farmProps,
 		barn: refs.barn,
-		placement: refs.placement,
-		fencePlacement: refs.fencePlacement,
-		sprinklerPlacement: refs.sprinklerPlacement,
-		animalPlacement: refs.animalPlacement,
+		placement: refs.placements.prop,
+		fencePlacement: refs.placements.fence,
+		sprinklerPlacement: refs.placements.sprinkler,
+		animalPlacement: refs.placements.animal,
+		troughPlacement: refs.placements.trough,
 		animals: refs.animals,
+		onOpenTrough: refs.onOpenTrough,
 		canEdit: () =>
 			canEditFarm(useGameStore.getState().activeFarm, refs.isOwner),
 		canRearrangeProps: () => canRearrangeProps(refs.isOwner),
