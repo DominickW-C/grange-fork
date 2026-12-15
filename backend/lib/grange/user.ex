@@ -55,10 +55,6 @@ defmodule Grange.User do
       name: :users_username_index,
       message: "that username is taken"
     )
-    |> unique_constraint(:email,
-      name: :users_email_index,
-      message: "that email is already registered"
-    )
   end
 
   @doc "Returns a random opaque id."
