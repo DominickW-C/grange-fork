@@ -151,9 +151,3 @@ export function stepFarmWorld(
 	if (player.scene) updateLeadFollowers(player.scene, step);
 	presence?.update(step);
 }
-
-	sprinklers.update(step);
-	animals.update(step);
-	if (player.scene) updateLeadFollowers(player.scene, step);
-	presence?.update(step);
-}

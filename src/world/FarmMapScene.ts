@@ -38,7 +38,7 @@ import { FenceLayer } from "./fenceRendering";
 import { FrameClock } from "./frameClock";
 import { HorseRiding } from "./horseRiding";
 import { InputManager } from "./InputManager";
-import { clearLeadFollowers, updateLeadFollowers } from "./leadFollowers";
+import { clearLeadFollowers } from "./leadFollowers";
 import { MAP_HEIGHT, MAP_WIDTH, props } from "./mapData";
 import { useNpcStore } from "./npcStore";
 import { SprinklerPlacementPreview } from "./SprinklerPlacementPreview";
