@@ -97,7 +97,7 @@ describe("targeted drops in inventory and barn", () => {
 			itemId: "minnow",
 			count: 3,
 		});
-		expect(useInventoryStore.getState().hotbar[8].itemId).toBeNull();
+		expect(useInventoryStore.getState().hotbar[7].itemId).toBeNull();
 	});
 
 	it("consumes a preferred target once during mirrored reconciliation", () => {
