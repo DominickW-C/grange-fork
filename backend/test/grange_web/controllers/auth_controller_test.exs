@@ -51,7 +51,7 @@ defmodule GrangeWeb.AuthControllerTest do
     assert Mailer.Console.latest(@alice["email"])
   end
 
-  test "register rejects duplicate credentials with 400" do
+  test "register rejects duplicate usernames with 400" do
     register()
     assert %{"ok" => false} = json_response(register(), 400)
   end
