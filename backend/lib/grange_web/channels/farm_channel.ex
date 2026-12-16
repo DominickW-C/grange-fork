@@ -27,11 +27,16 @@ defmodule GrangeWeb.FarmChannel do
     FarmPresence,
     FarmProps,
     FarmStore,
-    NpcQuest,
-    SleepVotes
+    NpcQuest
   }
 
-  alias GrangeWeb.{FarmChannelActions, FarmChannelPresence, FarmChannelStoryline, Presence}
+  alias GrangeWeb.{
+    FarmChannelActions,
+    FarmChannelPresence,
+    FarmChannelSocial,
+    FarmChannelStoryline,
+    Presence
+  }
 
   @impl true
   def join("farm:" <> owner, _payload, socket) do
@@ -266,27 +271,15 @@ defmodule GrangeWeb.FarmChannel do
     do: FarmChannelPresence.resume(socket)
 
   @impl true
-  def handle_in("sleep", _payload, socket) do
-    with_user(socket, fn owner, username ->
-      case SleepVotes.request(owner, username) do
-        {:ok, result} -> {:reply, {:ok, %{result: result}}, socket}
-        {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
-      end
-    end)
-  end
+  def handle_in("sleep", _payload, socket), do: FarmChannelSocial.sleep(socket)
+
+  @impl true
+  def handle_in("skipToNight", _payload, socket), do: FarmChannelSocial.skip_to_night(socket)
 
   @impl true
   def handle_in("sleepVote", %{"decision" => decision}, socket)
-      when decision in ["accept", "decline"] do
-    with_user(socket, fn owner, username ->
-      action = if decision == "accept", do: :accept, else: :decline
-
-      case SleepVotes.vote(owner, username, action) do
-        {:ok, _result} -> {:reply, :ok, socket}
-        {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
-      end
-    end)
-  end
+      when decision in ["accept", "decline"],
+      do: FarmChannelSocial.sleep_vote(socket, decision)
 
   def handle_in("sleepVote", _payload, socket),
     do: {:reply, {:error, %{error: "invalid vote"}}, socket}

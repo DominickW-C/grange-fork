@@ -97,7 +97,7 @@ describe("targeted drops in inventory and barn", () => {
 			itemId: "minnow",
 			count: 3,
 		});
-		expect(useInventoryStore.getState().hotbar[8].itemId).toBeNull();
+		expect(useInventoryStore.getState().hotbar[7].itemId).toBeNull();
 	});
 
 	it("consumes a preferred target once during mirrored reconciliation", () => {
@@ -110,7 +110,7 @@ describe("targeted drops in inventory and barn", () => {
 		});
 		// Subsequent adds without a preferred target fall back to normal placement.
 		store.addItem("wheat", 2);
-		expect(useInventoryStore.getState().hotbar[8]).toEqual({
+		expect(useInventoryStore.getState().hotbar[7]).toEqual({
 			itemId: "wheat",
 			count: 2,
 		});

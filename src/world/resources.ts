@@ -12,6 +12,10 @@ export const image = (path: string) =>
 	});
 
 export const terrainImage = image("farm/terrain.webp");
+export const bridgeVerticalImage = image("farm/terrain/bridge-vertical.webp");
+export const cornTileImage = image("farm/terrain/corn.webp");
+export const dirtTileImage = image("farm/terrain/dirt.webp");
+export const treasureChestImage = image("farm/objects/treasure-chest.webp");
 export const trainImage = image("transport/starter-train.webp");
 export const trainCartImage = image("transport/train-cart.webp");
 export const trainTracksImage = image("transport/train-tracks.webp");
@@ -78,6 +82,7 @@ export const propImages: Record<PropKey, ex.ImageSource> = {
 
 export const resources = [
 	terrainImage,
+	bridgeVerticalImage,
 	...fenceResources,
 	farmerImage,
 	farmerEmoteImage,
