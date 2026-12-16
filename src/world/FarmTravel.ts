@@ -2,11 +2,11 @@ import type * as ex from "excalibur";
 import { useInventoryStore } from "../inventory/inventoryStore";
 import { useGameStore } from "../store";
 import { withinBreweryReach } from "./breweryData";
-import { isNearFarmBridge } from "./farmTerrain";
 import type { InputManager } from "./InputManager";
 import { useLeadStore } from "./leadStore";
 import {
 	FARM_HOUSE_REACH,
+	isNearFarmBridge,
 	isNearFarmRide,
 	isNearFarmTrain,
 	isNearFarmTrainCart,

@@ -262,6 +262,15 @@ export const BRIDGE_RETURN_SPAWN = {
 	y: 10 * TILE_SIZE - 16,
 } as const;
 
+/** True when the player is standing on or at the entrance of the farm bridge. */
+export function isNearFarmBridge(pos: { x: number; y: number }): boolean {
+	return (
+		pos.x >= BRIDGE_COLUMN * TILE_SIZE - 8 &&
+		pos.x <= (BRIDGE_COLUMN + 1) * TILE_SIZE + 8 &&
+		pos.y >= 10 * TILE_SIZE - 32
+	);
+}
+
 /** How close (world pixels) a player's feet must be to the water to fish. */
 export const FISHING_REACH = 56;
 

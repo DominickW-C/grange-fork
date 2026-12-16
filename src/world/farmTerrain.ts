@@ -111,15 +111,6 @@ export function addFarmBridge(scene: ex.Scene): void {
 	}
 }
 
-/** True when the player is standing on or at the entrance of the farm bridge. */
-export function isNearFarmBridge(pos: { x: number; y: number }): boolean {
-	return (
-		pos.x >= BRIDGE_COLUMN * TILE_SIZE - 8 &&
-		pos.x <= (BRIDGE_COLUMN + 1) * TILE_SIZE + 8 &&
-		pos.y >= 10 * TILE_SIZE - 32
-	);
-}
-
 /** True once the player has walked across the bridge to the far side. */
 export function isAtBridgeMazeExit(pos: ex.Vector): boolean {
 	return (
