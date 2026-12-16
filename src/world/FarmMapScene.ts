@@ -33,6 +33,8 @@ import type { FarmToolInput } from "./farmToolInput";
 import { selectedFarmItem } from "./fenceActions";
 import { FenceLayer } from "./fenceRendering";
 import { FrameClock } from "./frameClock";
+import { farmHorseSpawns } from "./horseData";
+import { setCarriedHorse, takeCarriedHorse } from "./ridingState";
 import { HorseRiding } from "./horseRiding";
 import { InputManager } from "./InputManager";
 import { clearLeadFollowers } from "./leadFollowers";
@@ -52,7 +54,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	onFarmUpdate: ((snapshot: FarmHudSnapshot) => void) | null = null;
 
 	private inputManager!: InputManager;
-	private player!: ex.Actor;
+	player!: ex.Actor;
 	private sheet!: ex.SpriteSheet;
 	private terrain!: ex.TileMap;
 	private tileSync!: FarmTileSync;
@@ -63,21 +65,21 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	readonly blocks = new BlockRegistry();
 	readonly fences = new FenceLayer(this, this.blocks);
 	readonly farmProps = new FarmPropLayer(this, this.blocks);
-	private readonly placements = new FarmPlacements(this, this.farmProps);
+	readonly placements = new FarmPlacements(this, this.farmProps);
 	readonly sprinklers = new SprinklerLayer(this);
 	readonly animals = new AnimalLayer(this, () => this.isOwner);
 	readonly troughs = new TroughLayer(this, this.blocks);
 	private toolInput!: FarmToolInput;
-	private readonly hud = new FarmSceneHud((s) => this.onFarmUpdate?.(s));
+	readonly hud = new FarmSceneHud((s) => this.onFarmUpdate?.(s));
 	private deactivated = false;
 	private readonly travel: FarmTravel;
 	private readonly riding: HorseRiding;
-	private readonly barn: FarmBarn;
+	readonly barn: FarmBarn;
 	private readonly fishing: FarmFishing;
 	private npc?: FarmNpc;
 	private train!: TrainController;
-	private sign!: StorylineSign;
-	private presence?: FarmScenePresence;
+	sign!: StorylineSign;
+	presence?: FarmScenePresence;
 	private rider!: FarmRider;
 	private emotes!: FarmEmotes;
 	private paused = false;
@@ -86,8 +88,8 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	private readonly frameClock = new FrameClock();
 
 	constructor(
-		private readonly owner: string,
-		private readonly isOwner: boolean,
+		readonly owner: string,
+		readonly isOwner: boolean,
 		onPromptChange: (prompt: string | null) => void,
 		onAreaChange: (area: WorldArea) => void,
 		onFish: () => void,
@@ -96,8 +98,9 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		private readonly onOpenBrewery: () => void,
 		private readonly onOpenSign: () => void,
 		onOpenTravel: () => void,
-		private readonly onOpenSignTravel?: () => void,
-		private readonly onOpenTrough?: (troughId: number) => void,
+		readonly onOpenSignTravel?: () => void,
+		onRideToMarketplace?: () => void,
+		readonly onOpenTrough?: (troughId: number) => void,
 	) {
 		super();
 		this.fishing = new FarmFishing(
@@ -112,6 +115,11 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			onOpenTravel,
 			isOwner,
 			isNightNow,
+			() => {
+				const color = this.riding.currentColor();
+				if (color) setCarriedHorse(color);
+				onRideToMarketplace?.();
+			},
 		);
 		this.riding = new HorseRiding((prompt) =>
 			this.fishing.setRidePrompt(prompt),
@@ -169,8 +177,9 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			),
 		);
 
-		// Populate the grazing horses.
-		this.riding.spawn(this, farmWalkObstacles);
+		// Populate the herd: the farm's own horse once the storyline grants one,
+		// otherwise the starter herd.
+		this.riding.spawn(this, farmWalkObstacles, farmHorseSpawns(farm?.horse));
 
 		this.updateRefs = {
 			owner: this.owner,
@@ -246,10 +255,21 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.sign.syncVisibility(hasTrain, useNpcStore.getState().status?.stage);
 		this.presence?.update(0);
 		this.emotes.attach();
+		// Coming back from town, the player lands in the saddle on the same
+		// horse. Scenes are activated, not re-initialised, so this lives here.
+		const carried = takeCarriedHorse();
+		if (carried) this.riding.mountOwned(this.player, carried);
+	}
+
+	/** Swaps the herd in place when the farm gains or loses its own horse. */
+	private syncHerd(): void {
+		const spawns = farmHorseSpawns(useGameStore.getState().activeFarm?.horse);
+		this.riding.sync(this, farmWalkObstacles, spawns);
 	}
 
 	override onPreUpdate(engine: ex.Engine, _delta: number): void {
 		const step = this.frameClock.step();
+		this.syncHerd();
 		if (
 			runFarmPreUpdate(engine, step, this.updateRefs, {
 				paused: this.paused,

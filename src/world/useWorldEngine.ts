@@ -57,6 +57,8 @@ interface SceneCallbacks {
 	openTrough?: (troughId: number) => void;
 	openFarmTravelMenu: () => void;
 	openMarketplaceTravelMenu: () => void;
+	rideToMarketplace?: () => void;
+	rideHome?: () => void;
 	openSignTravel?: () => void;
 	openMarketWalt?: () => void;
 	openScriptedPoker?: () => void;
@@ -124,6 +126,7 @@ export function useWorldEngine(
 			() => optionsRef.current.openSign(),
 			() => optionsRef.current.openFarmTravelMenu(),
 			() => optionsRef.current.openSignTravel?.(),
+			() => optionsRef.current.rideToMarketplace?.(),
 			(troughId) => {
 				scene.setMenuPaused(true);
 				optionsRef.current.openTrough?.(troughId);
@@ -151,6 +154,7 @@ export function useWorldEngine(
 				optionsRef.current.openRealtor();
 			},
 			() => optionsRef.current.openMarketWalt?.(),
+			() => optionsRef.current.rideHome?.(),
 		);
 		marketSceneRef.current = marketplace;
 		engine.addScene("marketplace", marketplace);

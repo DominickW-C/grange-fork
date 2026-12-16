@@ -64,6 +64,25 @@ defmodule Grange.FarmStore do
 
   def has_farm?(owner), do: Repo.exists?(from(f in FarmRecord, where: f.owner == ^owner))
 
+  @doc "Gives the farm its own horse, replacing the starter herd."
+  @spec set_horse(String.t(), String.t() | nil) :: {:ok, map()} | {:error, String.t()}
+  def set_horse(owner, color) do
+    case Repo.get(FarmRecord, owner) do
+      nil ->
+        {:error, "no farm"}
+
+      farm ->
+        case farm |> Ecto.Changeset.change(horse: color) |> Repo.update() do
+          {:ok, _farm} ->
+            FarmBroadcast.change(owner)
+            {:ok, view(owner)}
+
+          {:error, _changeset} ->
+            {:error, "could not set the horse"}
+        end
+    end
+  end
+
   @spec view(String.t()) :: map() | nil
   def view(owner) do
     case Repo.get(FarmRecord, owner) do

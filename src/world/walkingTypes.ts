@@ -31,6 +31,8 @@ export interface SceneInteraction {
 	radius?: number;
 	/** Controls whether the prompt shows; omit to always allow. */
 	canInteract?: () => boolean;
+	/** Only reachable while the player is mounted (the ride home, for example). */
+	mountedOnly?: boolean;
 	/** Travel to another scene when pressed. Omit for an in-place action. */
 	destination?: WorldSceneName;
 	destinationSpawn?: SceneSpawn;
