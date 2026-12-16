@@ -5,6 +5,7 @@ import type { InputManager } from "./InputManager";
 import { useLeadStore } from "./leadStore";
 import {
 	FARM_HOUSE_REACH,
+	isNearFarmRide,
 	isNearFarmTrain,
 	isNearFarmTrainCart,
 } from "./mapData";
@@ -28,6 +29,7 @@ export class FarmTravel {
 		private readonly onOpenMenu: () => void,
 		private readonly isOwner: boolean,
 		private readonly isNight: () => boolean = () => false,
+		private readonly onRideToMarketplace: (() => void) | null = null,
 	) {}
 
 	/**
@@ -66,6 +68,7 @@ export class FarmTravel {
 		onUseSign: (() => void) | null = null,
 		leadPrompt: string | null = null,
 		onReleaseLead: (() => void) | null = null,
+		mounted = false,
 	): void {
 		// R releases one led animal regardless of what owns the prompt.
 		if (leadPrompt && onReleaseLead && input.consumePress("KeyR")) {
@@ -105,6 +108,24 @@ export class FarmTravel {
 		}
 		const nearTrain = isNearFarmTrain(player.pos.x, player.pos.y);
 		if (nearTrain && this.isNight()) {
+			this.setPrompt("The Hub World Market is closed at night.");
+			return;
+		}
+		// The road east of the farm is the rider's way into the marketplace,
+		// and it is deliberately not the train platform.
+		if (isNearFarmRide(player.pos.x, player.pos.y) && mounted && this.onRideToMarketplace) {
+			this.setPrompt(
+				this.isNight()
+					? "The Hub World Market is closed at night."
+					: "Press E to ride to the marketplace",
+			);
+			if (this.isNight()) return;
+			if (!input.consumePress("KeyE")) return;
+			this.setPrompt(null);
+			this.onRideToMarketplace();
+			return;
+		}
+if (nearTrain && this.isNight()) {
 			this.setPrompt("The Hub World Market is closed at night.");
 			return;
 		}

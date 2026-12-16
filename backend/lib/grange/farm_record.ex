@@ -26,6 +26,7 @@ defmodule Grange.FarmRecord do
     field(:train_carts, :map, default: %{})
     field(:train_cargo, :map, default: %{})
     field(:has_train, :boolean, default: false)
+    field(:horse, :string)
     field(:feeding_trough_count, :integer, default: 0)
     field(:water_trough_count, :integer, default: 0)
     field(:runaway_notice, :map)
@@ -50,6 +51,7 @@ defmodule Grange.FarmRecord do
           train_carts: map(),
           train_cargo: map(),
           has_train: boolean(),
+          horse: String.t() | nil,
           tiles: [Grange.Tile.t()] | Ecto.Association.NotLoaded.t(),
           barn_items: [Grange.BarnItem.t()] | Ecto.Association.NotLoaded.t(),
           inserted_at: DateTime.t() | nil,

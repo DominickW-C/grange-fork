@@ -118,7 +118,7 @@ export default function FarmMap() {
 		buySeeds: buyNpcSeeds,
 	} = useNpcTrade(sceneRef, target, isOwner);
 	const telemetry = useWorldTelemetry({ hubPeers, farmPeers, npcStage: npcStatus?.stage ?? "none", farm });
-	const { openFarmTravelMenu, openMarketplaceTravelMenu } = useWorldTravel({
+	const { openFarmTravelMenu, openMarketplaceTravelMenu, rideToMarketplace, rideHome } = useWorldTravel({
 		target,
 		username,
 		sceneRef,
@@ -168,6 +168,8 @@ export default function FarmMap() {
 		openTrough: troughs.openTrough,
 		openFarmTravelMenu,
 		openMarketplaceTravelMenu,
+		rideToMarketplace,
+		rideHome,
 		openSignTravel: overlays.openSignTravel,
 		openMarketWalt: overlays.openMarketWalt,
 		openScriptedPoker: overlays.openScriptedPoker,
