@@ -53,6 +53,7 @@ defmodule Grange.FarmView do
       visitor_edit: farm.visitor_edit,
       sign_text: farm.sign_text,
       has_train: farm.has_train,
+      horse: farm.horse,
       prop_overrides: FarmProps.overrides(owner),
       prop_inventory: FarmProps.inventory(owner),
       brewery: Brewing.status(owner),

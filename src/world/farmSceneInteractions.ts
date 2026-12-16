@@ -18,6 +18,7 @@ import type { FarmPropLayer } from "./farmPropLayer";
 import { nearbyGate, toggleGate } from "./gateInteraction";
 import type { HorseRiding } from "./horseRiding";
 import type { InputManager } from "./InputManager";
+import { isNearFarmRide } from "./mapData";
 import {
 	isNearFarmSign,
 	shouldShowFarmSign,
@@ -126,13 +127,17 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 						args.report,
 					)
 			: null,
+		args.riding.isMounted(),
 	);
 	if (gate && args.input.consumePress("KeyE")) {
 		toggleGate(args.owner, gate.gate, args.report);
 	}
 	args.barn.update(args.player, args.input, args.farmProps);
 	args.greenhouse?.update(args.player, args.input, args.farmProps);
-	args.riding.update(args.player, args.input);
+	const ridingToTown =
+		args.riding.isMounted() &&
+		isNearFarmRide(args.player.pos.x, args.player.pos.y);
+	args.riding.update(args.player, args.input, ridingToTown);
 	args.fishing.update(args.player.pos.y, args.input);
 }
 
