@@ -31,7 +31,7 @@ defmodule Grange.Accounts do
     with :ok <- validate_username(username),
          :ok <- validate_email(email),
          :ok <- Passwords.validate(password),
-         :ok <- ensure_unique(username, email) do
+         :ok <- ensure_unique_username(username) do
       insert_user(username, email, password)
     end
   end
@@ -179,7 +179,27 @@ defmodule Grange.Accounts do
   end
 
   @spec find_by_email(String.t()) :: User.t() | nil
-  def find_by_email(email), do: Repo.get_by(User, email: normalize_email(email))
+  def find_by_email(email) do
+    normalized = normalize_email(email)
+
+    from(u in User,
+      where: u.email == ^normalized,
+      order_by: [asc: u.inserted_at, asc: u.id],
+      limit: 1
+    )
+    |> Repo.one()
+  end
+
+  @spec list_by_email(String.t()) :: [User.t()]
+  def list_by_email(email) do
+    normalized = normalize_email(email)
+
+    from(u in User,
+      where: u.email == ^normalized,
+      order_by: [asc: u.inserted_at, asc: u.id]
+    )
+    |> Repo.all()
+  end
 
   @spec find_by_id(String.t()) :: User.t() | nil
   def find_by_id(user_id), do: Repo.get(User, user_id)
@@ -279,16 +299,11 @@ defmodule Grange.Accounts do
     |> Enum.map_join(", ", fn {_field, {message, _opts}} -> message end)
   end
 
-  defp ensure_unique(username, email) do
-    cond do
-      Repo.exists?(from(u in User, where: u.username == ^username)) ->
-        {:error, "that username is taken"}
-
-      Repo.exists?(from(u in User, where: u.email == ^email)) ->
-        {:error, "that email is already registered"}
-
-      true ->
-        :ok
+  defp ensure_unique_username(username) do
+    if Repo.exists?(from(u in User, where: u.username == ^username)) do
+      {:error, "that username is taken"}
+    else
+      :ok
     end
   end
 

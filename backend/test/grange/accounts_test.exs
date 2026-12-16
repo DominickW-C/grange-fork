@@ -40,14 +40,21 @@ defmodule Grange.AccountsTest do
     assert message =~ "at least 8"
   end
 
-  test "rejects duplicate usernames and emails" do
-    assert {:ok, _user} = register()
+  test "rejects duplicate usernames while allowing shared emails" do
+    assert {:ok, alice} = register()
 
     assert {:error, "that username is taken"} =
              register(%{"email" => "other@example.test"})
 
-    assert {:error, "that email is already registered"} =
-             register(%{"username" => "Bob"})
+    assert {:ok, bob} = register(%{"username" => "Bob"})
+    assert bob.email == alice.email
+
+    assert Enum.map(Accounts.list_by_email("alice@example.test"), & &1.username) == [
+             "Alice",
+             "Bob"
+           ]
+
+    assert Accounts.find_by_email("alice@example.test").id == alice.id
   end
 
   test "an unverified account cannot authenticate" do

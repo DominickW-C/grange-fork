@@ -47,10 +47,10 @@ defmodule Grange.Accounts.Recovery do
   """
   @spec resend_verification(term()) :: :ok
   def resend_verification(email) do
-    case Accounts.find_by_email(email) do
-      %User{email_verified_at: nil} = user -> _ = send_verification_email(user)
-      _ -> :ok
-    end
+    email
+    |> Accounts.list_by_email()
+    |> Enum.filter(&is_nil(&1.email_verified_at))
+    |> Enum.each(&(_ = send_verification_email(&1)))
 
     :ok
   end
@@ -61,10 +61,9 @@ defmodule Grange.Accounts.Recovery do
   """
   @spec request_password_reset(term()) :: :ok
   def request_password_reset(email) do
-    case Accounts.find_by_email(email) do
-      nil -> :ok
-      user -> _ = send_password_reset_email(user)
-    end
+    email
+    |> Accounts.list_by_email()
+    |> Enum.each(&(_ = send_password_reset_email(&1)))
 
     :ok
   end
