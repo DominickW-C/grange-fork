@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { usePauseStore } from "../pause/pauseStore";
 import { useGreenhouseStore } from "../world/greenhouseStore";
-import { STARTER_ROD } from "../world/fishingData";
 import { buildAdminInventory } from "./adminInventory";
 import {
 	GRID_SIZE,
@@ -52,7 +51,6 @@ function buildInitialHotbar(): InventorySlot[] {
 	hotbar[4] = stack("gate", 2);
 	hotbar[5] = stack("fence", 20);
 	hotbar[6] = stack("shovel", 1);
-	hotbar[7] = stack(STARTER_ROD, 1);
 	return hotbar;
 }
 

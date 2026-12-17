@@ -10,11 +10,11 @@ defmodule Grange.Accounts do
 
   import Ecto.Query
 
-  alias Grange.{AuthToken, Mailer, Repo, Session, User}
+  alias Grange.Accounts.{Passwords, Recovery}
+  alias Grange.{AuthToken, Repo, Session, User}
 
   @username_re ~r/^[a-zA-Z0-9_-]{3,32}$/
   @email_re ~r/^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  @min_password 8
   @token_bytes 32
   @ttl_seconds 30 * 24 * 60 * 60
   @lobby_topic "lobby"
@@ -30,8 +30,8 @@ defmodule Grange.Accounts do
 
     with :ok <- validate_username(username),
          :ok <- validate_email(email),
-         :ok <- validate_password(password),
-         :ok <- ensure_unique(username, email) do
+         :ok <- Passwords.validate(password),
+         :ok <- ensure_unique_username(username) do
       insert_user(username, email, password)
     end
   end
@@ -42,7 +42,7 @@ defmodule Grange.Accounts do
     case Repo.get_by(User, username: username) do
       nil ->
         # Hash anyway so a missing account takes the same time as a wrong password.
-        _ = hash(password)
+        _ = Passwords.hash(password)
         {:error, "invalid username or password"}
 
       %User{} = user ->
@@ -160,6 +160,16 @@ defmodule Grange.Accounts do
 
   def admin?(_user_id), do: false
 
+  @doc "Marks the corn maze treasure chest as claimed for `user_id`."
+  @spec claim_maze_chest(String.t()) :: :ok | {:error, :already_claimed}
+  def claim_maze_chest(user_id) when is_binary(user_id) do
+    {count, _} =
+      from(u in User, where: u.id == ^user_id and u.maze_chest_claimed == false)
+      |> Repo.update_all(set: [maze_chest_claimed: true])
+
+    if count == 1, do: :ok, else: {:error, :already_claimed}
+  end
+
   @spec reset() :: :ok
   def reset do
     Repo.delete_all(AuthToken)
@@ -169,41 +179,42 @@ defmodule Grange.Accounts do
   end
 
   @spec find_by_email(String.t()) :: User.t() | nil
-  def find_by_email(email), do: Repo.get_by(User, email: normalize_email(email))
+  def find_by_email(email) do
+    normalized = normalize_email(email)
+
+    from(u in User,
+      where: u.email == ^normalized,
+      order_by: [asc: u.inserted_at, asc: u.id],
+      limit: 1
+    )
+    |> Repo.one()
+  end
+
+  @spec list_by_email(String.t()) :: [User.t()]
+  def list_by_email(email) do
+    normalized = normalize_email(email)
+
+    from(u in User,
+      where: u.email == ^normalized,
+      order_by: [asc: u.inserted_at, asc: u.id]
+    )
+    |> Repo.all()
+  end
 
   @spec find_by_id(String.t()) :: User.t() | nil
   def find_by_id(user_id), do: Repo.get(User, user_id)
 
   @doc "Issues and mails a verification link. Best-effort: returns the send result."
   @spec send_verification_email(User.t()) :: :ok | {:error, term()}
-  def send_verification_email(%User{} = user) do
-    user.id
-    |> AuthToken.issue(:verify_email)
-    |> then(&Mailer.deliver(Mailer.verification_email(user.email, &1)))
-  end
+  defdelegate send_verification_email(user), to: Recovery
 
   @doc "Issues and mails a password reset link."
   @spec send_password_reset_email(User.t()) :: :ok | {:error, term()}
-  def send_password_reset_email(%User{} = user) do
-    user.id
-    |> AuthToken.issue(:reset_password)
-    |> then(&Mailer.deliver(Mailer.password_reset_email(user.email, &1)))
-  end
+  defdelegate send_password_reset_email(user), to: Recovery
 
   @doc "Consumes a verification token, stamping the account verified."
   @spec verify_email(term()) :: {:ok, User.t()} | {:error, String.t()}
-  def verify_email(token) do
-    case AuthToken.consume(token, :verify_email) do
-      {:ok, user_id} ->
-        case find_by_id(user_id) do
-          nil -> {:error, "account not found"}
-          user -> {:ok, mark_verified(user)}
-        end
-
-      :error ->
-        {:error, "this verification link is invalid or expired"}
-    end
-  end
+  defdelegate verify_email(token), to: Recovery
 
   @doc """
   Re-sends a verification link for an unverified address.
@@ -212,28 +223,14 @@ defmodule Grange.Accounts do
   verified, so the endpoint cannot be used to enumerate accounts.
   """
   @spec resend_verification(term()) :: :ok
-  def resend_verification(email) do
-    case find_by_email(email) do
-      %User{email_verified_at: nil} = user -> _ = send_verification_email(user)
-      _ -> :ok
-    end
-
-    :ok
-  end
+  defdelegate resend_verification(email), to: Recovery
 
   @doc """
   Starts a password reset, uniformly and without revealing whether the address
   is registered.
   """
   @spec request_password_reset(term()) :: :ok
-  def request_password_reset(email) do
-    case find_by_email(email) do
-      nil -> :ok
-      user -> _ = send_password_reset_email(user)
-    end
-
-    :ok
-  end
+  defdelegate request_password_reset(email), to: Recovery
 
   @doc """
   Completes a reset. Validates the new password before burning the token so a
@@ -241,45 +238,7 @@ defmodule Grange.Accounts do
   so anyone holding the old password is signed out everywhere.
   """
   @spec reset_password(term(), term()) :: {:ok, User.t()} | {:error, String.t()}
-  def reset_password(token, password) do
-    with :ok <- validate_password(password),
-         {:ok, user_id} <- consume_reset_token(token),
-         {:ok, user} <- require_user(user_id) do
-      update_password(user, password)
-    end
-  end
-
-  defp consume_reset_token(token) do
-    case AuthToken.consume(token, :reset_password) do
-      {:ok, user_id} -> {:ok, user_id}
-      :error -> {:error, "this reset link is invalid or expired"}
-    end
-  end
-
-  defp require_user(user_id) do
-    case find_by_id(user_id) do
-      nil -> {:error, "account not found"}
-      user -> {:ok, user}
-    end
-  end
-
-  defp mark_verified(%User{email_verified_at: nil} = user) do
-    user
-    |> Ecto.Changeset.change(email_verified_at: DateTime.utc_now())
-    |> Repo.update!()
-  end
-
-  defp mark_verified(%User{} = user), do: user
-
-  defp update_password(%User{} = user, password) do
-    # Only the hash is stored; a database leak cannot reveal the password.
-    user
-    |> Ecto.Changeset.change(password_hash: hash(password))
-    |> Repo.update!()
-
-    Repo.delete_all(from(s in Session, where: s.user_id == ^user.id))
-    {:ok, user}
-  end
+  defdelegate reset_password(token, password), to: Recovery
 
   defp normalize_email(email), do: email |> to_string() |> String.trim() |> String.downcase()
 
@@ -296,7 +255,7 @@ defmodule Grange.Accounts do
   end
 
   defp insert_user(username, email, password) do
-    attrs = %{username: username, email: email, password_hash: hash(password)}
+    attrs = %{username: username, email: email, password_hash: Passwords.hash(password)}
 
     case %User{id: User.id()} |> User.changeset(attrs) |> Repo.insert() do
       {:ok, user} ->
@@ -322,7 +281,7 @@ defmodule Grange.Accounts do
         %{
           is_admin: true,
           balance: balance,
-          password_hash: hash(password),
+          password_hash: Passwords.hash(password),
           email_verified_at: verified_at
         }
       else
@@ -340,25 +299,16 @@ defmodule Grange.Accounts do
     |> Enum.map_join(", ", fn {_field, {message, _opts}} -> message end)
   end
 
-  defp ensure_unique(username, email) do
-    cond do
-      Repo.exists?(from(u in User, where: u.username == ^username)) ->
-        {:error, "that username is taken"}
-
-      Repo.exists?(from(u in User, where: u.email == ^email)) ->
-        {:error, "that email is already registered"}
-
-      true ->
-        :ok
+  defp ensure_unique_username(username) do
+    if Repo.exists?(from(u in User, where: u.username == ^username)) do
+      {:error, "that username is taken"}
+    else
+      :ok
     end
   end
 
   defp validate_optional_password(nil), do: :ok
-
-  defp validate_optional_password(password) when is_binary(password),
-    do: validate_password(password)
-
-  defp validate_optional_password(_password), do: {:error, "password must be a string"}
+  defp validate_optional_password(password), do: Passwords.validate(password)
 
   defp validate_username(username) do
     if Regex.match?(@username_re, username) do
@@ -376,24 +326,8 @@ defmodule Grange.Accounts do
     end
   end
 
-  defp validate_password(password) do
-    if String.length(password) >= @min_password do
-      :ok
-    else
-      {:error, "password must be at least #{@min_password} characters"}
-    end
-  end
-
   defp fetch(attrs, key) when is_map(attrs) do
     Map.get(attrs, to_string(key)) || Map.get(attrs, key) || ""
-  end
-
-  defp hash(password), do: Argon2.hash_pwd_salt(to_string(password), hash_opts())
-
-  # Read from app config instead of Mix.env() so releases (where Mix is not
-  # available at runtime) don't crash on register/login.
-  defp hash_opts do
-    Application.get_env(:grange, :argon2_opts, [])
   end
 
   defp hash_token(token), do: :crypto.hash(:sha256, token) |> Base.encode16(case: :lower)

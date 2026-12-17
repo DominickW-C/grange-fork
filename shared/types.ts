@@ -122,7 +122,6 @@ export interface RunawayNotice {
 	species: string[];
 	at: number;
 }
-
 /** Permanent, owner-only potion bonuses mirrored from `player_effects`. */
 export interface PlayerEffects {
 	/** Luck Potion points: fishing, bonus produce, and rare seeds. */

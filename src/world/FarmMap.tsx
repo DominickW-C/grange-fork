@@ -87,8 +87,6 @@ export default function FarmMap() {
 		closeMarket,
 		itemControls,
 	} = useFarmMarket(target, isOwner);
-
-
 	const [travelPrompt, setTravelPrompt] = useState<string | null>(null);
 	const { hubPeers, farmPeers } = useFarmPeers();
 

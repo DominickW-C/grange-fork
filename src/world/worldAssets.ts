@@ -10,6 +10,8 @@ import {
 } from "./livestockResources";
 import { marketplaceResources } from "./marketplaceResources";
 import {
+	cornTileImage,
+	dirtTileImage,
 	resources,
 	smokeImages,
 	terrainImage,
@@ -17,6 +19,7 @@ import {
 	trainFrameImages,
 	trainImage,
 	trainTracksImage,
+	treasureChestImage,
 } from "./resources";
 import { sprinklerResources } from "./sprinklerResources";
 import { troughResources } from "./troughData";
@@ -64,6 +67,10 @@ const marketplaceAssets = unique([
 
 const sceneAssets: Record<WorldSceneName, ex.ImageSource[]> = {
 	"farm-map": farmAssets,
+	"corn-maze": unique([
+		avatarAssets,
+		[cornTileImage, dirtTileImage, treasureChestImage],
+	]),
 	marketplace: marketplaceAssets,
 	casino: unique([avatarAssets, leadAnimalResources, casinoResources]),
 	"livestock-market": unique([
